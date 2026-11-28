@@ -54,7 +54,7 @@ export default function Shell({ page, session }) {
   const organization = user?.organization || "Platforma boshqaruvi";
   const navLink = key => {
     const [url, icon, label] = links[key];
-    return <a key={key} href={url} aria-current={key === page ? "page" : undefined}><Icon name={icon} /><span>{label}</span></a>;
+    return <a key={key} href={url} title={label} aria-current={key === page ? "page" : undefined}><Icon name={icon} /><span>{label}</span></a>;
   };
   async function logout() {
     setLoggingOut(true);
