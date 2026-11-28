@@ -97,8 +97,6 @@ export default function Landing() {
     <main id="main">
       <section className="l-hero" aria-labelledby="hero-title">
         <div className="l-wrap">
-          <p className="l-announce"><span>Yangi: mobil ilova oflayn rejimda ishlaydi</span>
-            <a href="#ilova">Batafsil<LIcon name="arrow-right" /></a></p>
           <h1 id="hero-title">Javoningizda nima bo‘layotganini <span>soniyalarda ko‘ring</span></h1>
           <p className="l-lead">Agent javonni suratga oladi — Rasta AI mahsulotlarni taniydi, raqobatchilar ulushini hisoblaydi
             va bo‘sh joylarni belgilaydi. Siz esa faqat qaror qabul qilasiz.</p>

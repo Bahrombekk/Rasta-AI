@@ -103,15 +103,10 @@ body.landing-page { background: #070D0B; }
 .l-drawer nav a { padding: 15px 4px; border-bottom: 1px solid var(--l-border); font-size: 17px; font-weight: 600; }
 
 /* Hero */
-.l-hero { position: relative; padding: clamp(36px, 5vw, 72px) 0 clamp(24px, 3vw, 40px); text-align: center; }
+.l-hero { position: relative; padding: clamp(20px, 3vw, 40px) 0 clamp(24px, 3vw, 40px); text-align: center; }
 .l-hero::before { content: ""; position: absolute; inset: 0 0 -160px; z-index: 0; pointer-events: none;
                   background: radial-gradient(46% 52% at 50% 70%, rgba(34, 69, 26, .95), rgba(34, 69, 26, 0) 100%); }
 .l-hero .l-wrap { position: relative; z-index: 1; }
-.l-announce { display: inline-flex; align-items: center; gap: 12px; margin-bottom: 28px; padding: 5px 6px 5px 16px;
-              border: 1px solid var(--l-border-2); border-radius: var(--l-r-pill); background: rgba(14, 23, 20, .8);
-              font-size: 13px; color: var(--l-muted); }
-.l-announce a { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: var(--l-r-pill);
-                background: var(--l-signal); color: var(--l-signal-ink); font-weight: 700; font-size: 12px; }
 .landing h1 { max-width: 1100px; margin-inline: auto; font-size: clamp(38px, 5.4vw + 12px, 72px); line-height: 1.06;
               font-weight: 800; letter-spacing: -.045em; text-wrap: balance; }
 .landing h1 span, .l-app h2 span { color: var(--l-signal); }
@@ -470,8 +465,7 @@ body.landing-page { background: #070D0B; }
   .l-wide { display: none; }
   .l-narrow { display: inline; }
   .l-nav .l-btn.sm { min-height: 44px; }
-  .l-announce { flex-wrap: wrap; justify-content: center; padding: 8px 12px; border-radius: var(--l-r-md); text-align: center; }
-  .l-actions { flex-direction: column; align-items: stretch; }
+    .l-actions { flex-direction: column; align-items: stretch; }
   .l-fine { line-height: 1.7; }
   .l-compare { border-radius: var(--l-r-md); }
   .l-compare-tag { top: 10px; padding: 6px 10px; border-radius: 10px; font-size: 10px; max-width: 46%; }
