@@ -1,10 +1,8 @@
 import LIcon from "./icons.jsx";
-import { Shelf } from "./Compare.jsx";
+import { ShelfPhoto } from "./Compare.jsx";
 
 // Mockuplar bezak: ekran o'quvchilardan yashiriladi, ma'nosi yonidagi matnda aytilgan.
-const CAMERA_SHELF = ["ooooyyy", "yyyrrgg", "ggbbboo", "oorrryy"];
-const RESULT_SHELF = ["oooyyyyrr", "yy_rrrggg", "ggbbb_ooo"];
-const BRANDS = [["Bliss", 31, "signal"], ["Dena", 24, "blue"], ["Rooda", 18, "violet"]];
+const BRANDS = [["Dena", 46, "blue"], ["Bliss", 42, "signal"], ["Boshqa", 12, "violet"]];
 
 function Phone({ className, children }) {
   return <div className={"l-phone " + className}>
@@ -22,7 +20,7 @@ export function Phones() {
       <div className="l-ph-head"><span className="l-ph-btn"><LIcon name="x" /></span>
         <b>Javon rasmi</b><small>1 / 3</small></div>
       <div className="l-ph-camera">
-        <Shelf rows={CAMERA_SHELF} />
+        <ShelfPhoto />
         <i className="c tl" /><i className="c tr" /><i className="c bl" /><i className="c br" />
         <span className="l-ph-chip green"><LIcon name="check" />Rasm sifati: yaxshi</span>
       </div>
@@ -34,15 +32,15 @@ export function Phones() {
     <Phone className="middle">
       <div className="l-ph-head"><span className="l-ph-btn"><LIcon name="arrow-left" /></span>
         <b>Tahlil natijasi<small>Yunusobod do‘koni</small></b><span className="l-ph-btn"><LIcon name="download" /></span></div>
-      <div className="l-ph-photo"><Shelf rows={RESULT_SHELF} marked /></div>
+      <div className="l-ph-photo"><ShelfPhoto marked /></div>
       <div className="l-ph-stats">
-        <span><b>65</b>mahsulot</span><span className="signal"><b>31%</b>ulush</span>
-        <span className="red"><b>3</b>bo‘sh joy</span><span><b>97%</b>aniqlik</span>
+        <span><b>152</b>mahsulot</span><span className="signal"><b>30</b>tur</span>
+        <span><b>4</b>qator</span><span className="red"><b>0</b>bo‘sh joy</span>
       </div>
       <div className="l-ph-tabs"><b>Brendlar</b><span>Mahsulotlar</span><span>Bo‘sh joylar</span></div>
       <div className="l-ph-bars">
         {BRANDS.map(([name, share, tone]) => <div key={name}>
-          <span>{name}</span><i className={tone} style={{ "--w": share * 2.6 + "%" }} /><b>{share}%</b>
+          <span>{name}</span><i className={tone} style={{ "--w": share * 2 + "%" }} /><b>{share}%</b>
         </div>)}
       </div>
       <div className="l-ph-cta"><LIcon name="send" />Auditni yuborish</div>

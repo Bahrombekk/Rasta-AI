@@ -91,6 +91,11 @@ export default function Analysis() {
               <h2 className="section-title">Rasm tayyor</h2>
               <p className="analysis-help">Rasmda bir nechta javon bo‘lsa, keraklisini <strong>Zona belgilash</strong> orqali tanlang.</p>
               <button className="btn primary lg block" id="go">Tahlil qilish</button>
+              <div className="analysis-busy" id="busy" hidden>
+                <p className="analysis-tip"><Icon name="info" /><span><b>Bilasizmi?</b> Rasmda bir nechta javon bo‘lsa, “Zona” bilan keraklisini
+                  belgilang — tahlil tezroq va aniqroq bo‘ladi.</span></p>
+                <button className="btn" id="cancelAnalysis" type="button"><Icon name="x" />Bekor qilish</button>
+              </div>
               <div className="err" id="err" role="alert"></div>
             </section>
 

@@ -1,8 +1,6 @@
 import { useEffect, useState } from "react";
 import { Icon } from "../shared.jsx";
-import { Shelf } from "../components/landing/Compare.jsx";
-
-const SHELF = ["ooyyy_oo", "ggbbggrr", "yyoorr_b"];
+import { ShelfPhoto } from "../components/landing/Compare.jsx";
 
 function target(session, routes) {
   const next = new URLSearchParams(location.search).get("next");
@@ -49,7 +47,7 @@ export default function Login({ session, routes }) {
       <p className="login-v2-lead">Javonni suratga oling — mahsulotlar, raqobatchilar ulushi va bo‘sh joylar bir necha soniyada tayyor.
         Savdo jamoangizni bitta panelda boshqaring.</p>
       <div className="login-v2-demo" aria-hidden="true">
-        <div className="login-v2-shelf"><Shelf rows={SHELF} marked /></div>
+        <div className="login-v2-shelf"><ShelfPhoto marked eager /></div>
         <ul className="login-v2-facts">
           <li style={{ "--tone": "var(--teal)" }}><span><Icon name="scan" /></span><div><b>Mahsulotni taniydi</b>katalogingiz bo‘yicha</div></li>
           <li style={{ "--tone": "var(--signal)" }}><span><Icon name="layers" /></span><div><b>Javondagi ulush</b>brendlar kesimida</div></li>

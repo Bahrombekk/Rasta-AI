@@ -195,7 +195,7 @@ export default function Landing() {
             </article>
             <article className="l-card">
               <div className="l-visual approve" aria-hidden="true">
-                <i className="thumb" /><span><b>Yunusobod do‘koni</b>147 mahsulot · 92%</span><i className="ok"><LIcon name="check" /></i>
+                <img className="thumb" src="/static/landing/shelf-800.webp" alt="" width="52" height="52" loading="lazy" /><span><b>Yunusobod do‘koni</b>152 mahsulot · 4 qator</span><i className="ok"><LIcon name="check" /></i>
               </div>
               <span className="l-tile amber"><LIcon name="check-circle" /></span>
               <h3>Bir bosishda tasdiqlash</h3>

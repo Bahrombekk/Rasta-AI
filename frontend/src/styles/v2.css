@@ -470,10 +470,7 @@ body.login-page { background: #070d0b; }
 .login-v2 h1 { margin: 0; max-width: 620px; font-size: clamp(32px, 4.2vw, 56px); line-height: 1.06; font-weight: 800; letter-spacing: -.04em; }
 .login-v2-lead { margin: 0; max-width: 540px; font-size: 17px; line-height: 1.55; color: var(--muted); }
 .login-v2-demo { display: flex; align-items: center; gap: 18px; }
-.login-v2-shelf { width: min(360px, 100%); aspect-ratio: 36 / 27; flex: none; padding: 12px; border-radius: 16px; background: #18261f; }
-.login-v2-shelf .l-shelf { border-width: 3px; border-bottom-width: 4px; }
-.login-v2-shelf .l-shelf-row { border-bottom-width: 3px; }
-.login-v2-shelf .l-shelf.marked .l-p:not(.gap) { outline-width: 1px; outline-offset: 1px; }
+.login-v2-shelf { width: min(360px, 100%); aspect-ratio: 1600 / 753; flex: none; overflow: hidden; border: 1px solid var(--border-strong); border-radius: 16px; background: #18261f; }
 .login-v2-facts { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .login-v2-facts li { display: flex; align-items: center; gap: 12px; padding: 10px 16px 10px 10px; border: 1px solid var(--tone);
                      border-radius: 14px; background: color-mix(in srgb, var(--tone) 10%, var(--surface)); font-size: 12px; color: var(--muted); }
@@ -506,6 +503,7 @@ body.login-page { background: #070d0b; }
 .login-v2-note { display: flex; align-items: center; gap: 10px; margin: 0; padding: 12px 14px; border-radius: 12px;
                  background: var(--surface-2); font-size: 12px; color: var(--muted); }
 .login-v2-note svg { flex: none; color: var(--green); }
+.login-v2-shelf .l-box { border-width: 1.5px; border-radius: 3px; }
 @media (max-width: 900px) {
   .login-v2 { grid-template-columns: minmax(0, 1fr); align-items: start; }
   .login-v2-card { order: -1; }
@@ -515,29 +513,16 @@ body.login-page { background: #070d0b; }
   .login-v2-shelf { width: 100%; }
 }
 
-/* Javon sxemasi (landing va kirish sahifasida) */
-.l-shelf { --l-signal: #b8f45c; --l-blue: #60a5fa; --l-violet: #a78bfa; --l-amber: #fbbf24; --l-teal: #2dd4bf; --l-red: #f87171;
-           display: grid; grid-auto-rows: 1fr; height: 100%; padding: 0 1.2%; border: 5px solid #3a4b43;
-           border-bottom-width: 7px; border-radius: 8px; background: #1f2d27; }
-.l-shelf-row { display: grid; grid-template-columns: repeat(var(--slots), 1fr); align-items: end; column-gap: calc(22% / var(--slots));
-               padding: 0 .6%; border-bottom: 4px solid #55665e; }
-.l-shelf-row:last-child { border-bottom: 0; }
-.l-p { position: relative; display: block; height: 74%; border-radius: 4px; }
-.l-p.o { background: #f0902b; --frame: var(--l-signal); }
-.l-p.y { background: #f4cc3a; --frame: var(--l-blue); }
-.l-p.r { background: #d84b44; --frame: var(--l-violet); }
-.l-p.g { background: #4db848; --frame: var(--l-amber); }
-.l-p.b { background: #3b7be2; --frame: var(--l-teal); }
-.l-p.box::before { content: ""; position: absolute; inset: 36% 16% auto; height: 26%; border-radius: 2px; opacity: .9;
-                   background: linear-gradient(#fff 0 36%, transparent 36% 64%, #fff 64%); }
-.l-p.bottle { height: 68%; margin-inline: 12%; border-radius: 42% 42% 14% 14% / 16% 16% 7% 7%; }
-.l-p.bottle::after { content: ""; position: absolute; inset: -11% 30% auto; height: 13%; border-radius: 2px 2px 0 0; background: #e6eee9; }
-.l-p.bottle::before { content: ""; position: absolute; inset: 44% 14% auto; height: 24%; border-radius: 2px; opacity: .9;
-                      background: linear-gradient(#fff 0 36%, transparent 36% 64%, #fff 64%); }
-.l-shelf.marked .l-p:not(.gap) { outline: 2px solid var(--frame); outline-offset: 2px; }
-.l-shelf.marked .l-p.gap { border: 1.5px dashed var(--l-red); background: rgba(248, 113, 113, .16); }
-.l-p.gap em { position: absolute; left: 50%; top: 10%; translate: -50%; padding: 2px 7px; border-radius: 999px; background: var(--l-red);
-              color: #2b0a0c; font-size: 10px; font-weight: 700; font-style: normal; line-height: 1.4; white-space: nowrap; }
+/* Haqiqiy javon surati va aniqlangan mahsulot ramkalari (landing va kirish sahifasida) */
+.l-photo { position: relative; height: 100%; overflow: hidden; }
+.l-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.l-box { position: absolute; border: 2px solid #b8f45c; border-radius: 5px; box-shadow: 0 0 0 1px rgba(7, 13, 11, .45), inset 0 0 0 1px rgba(7, 13, 11, .25); }
+.l-box.g1 { border-color: #60a5fa; }
+.l-box.g2 { border-color: #fbbf24; }
+.l-box.g3 { border-color: #a78bfa; }
+.l-box.g4 { border-color: #2dd4bf; }
+.l-box.g5 { border-color: #f87171; }
+.l-box.g6 { border-style: dashed; border-color: #eef7f1; }
 
 /* ---------- Tashriflar: ustunli ko'rinish ---------- */
 .kb-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0; margin-bottom: 16px; padding: 6px;
@@ -769,4 +754,26 @@ a.kb-card:hover { border-color: var(--accent); }
 @media (max-width: 1279px) {
   .trend-panel .d2-head { flex-wrap: wrap; }
   .trend-panel .d2-chart-tools { width: 100%; justify-content: space-between; }
+}
+
+/* Tahlil jarayoni: maslahat va bekor qilish; katalogda yo'q guruhlar chaqirig'i */
+.analysis-busy { display: grid; gap: 12px; margin-top: 14px; }
+.analysis-tip { display: flex; gap: 10px; margin: 0; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--teal) 45%, var(--border));
+                border-radius: 14px; background: var(--teal-soft); font-size: 13px; line-height: 1.5; color: var(--ink-2); }
+.analysis-tip > svg { flex: none; margin-top: 2px; color: var(--teal); }
+.analysis-tip b { display: block; color: var(--ink); }
+#groupsCard { border-color: color-mix(in srgb, var(--amber) 55%, var(--border));
+              background: linear-gradient(160deg, color-mix(in srgb, var(--amber) 14%, var(--surface)), var(--surface) 70%); }
+#groupsCard .section-title { color: var(--amber); }
+@media (max-width: 767px) {
+  .l-compare-tag span { display: none; }
+  .l-compare-result { gap: 12px; padding: 6px 10px; }
+  .l-compare-result dd { font-size: 15px; }
+  .l-compare-result dt { font-size: 9px; }
+}
+.login-v2-shelf .l-box { border-width: 1px; }
+@media (max-width: 767px) {
+  /* telefonda surat balandroq ko'rinadi: rasm konteynerdan kengroq, o'rtasi ko'rsatiladi (ramkalar rasm bilan birga siljiydi) */
+  .landing .l-compare { aspect-ratio: 4 / 3; }
+  .l-compare .l-photo { width: 159.4%; margin-left: -29.7%; }
 }
