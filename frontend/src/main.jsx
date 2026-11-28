@@ -4,6 +4,7 @@ import "./styles/app.css";
 import "./styles/workspace.css";
 import "./styles/catalog.css";
 import "./styles/login.css";
+import "./styles/v2.css";
 import "./controllers/common.js";
 import Shell, { menuFor } from "./Shell.jsx";
 import { useSession } from "./shared.jsx";

@@ -6,7 +6,7 @@ export default function Workspace() {
       <main className="page workspace-page" id="workspace">
           <a className="back-link" id="work-back" hidden></a>
           <div className="work-heading">
-            <div><h1 id="work-title">Ish maydoni</h1><p id="work-subtitle"></p></div>
+            <div><p className="work-eyebrow" id="work-eyebrow" hidden></p><h1 id="work-title">Ish maydoni</h1><p id="work-subtitle"></p></div>
             <div className="page-actions" id="work-actions"></div>
           </div>
           <div id="work-error" className="work-error" role="alert" hidden></div>

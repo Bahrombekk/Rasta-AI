@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Icon, ThemeButton } from "./shared.jsx";
+import { Icon, ThemeButton, ThemeSwitch } from "./shared.jsx";
 
 const links = {
   analysis: ["/", "scan", "Javon tahlili"],
@@ -7,8 +7,8 @@ const links = {
   team: ["/team", "users", "Jamoa"],
   organizations: ["/organizations", "building", "Korxonalar"],
   platform: ["/platform", "chart", "Platforma statistikasi"],
-  dashboard: ["/dashboard", "chart", "Bosh panel"],
-  field: ["/field", "visit", "Tashriflar"],
+  dashboard: ["/dashboard", "home", "Bosh panel"],
+  field: ["/field", "route", "Tashriflar"],
   reports: ["/reports", "report", "Hisobotlar"],
   stores: ["/stores", "store", "Do‘konlar"],
   members: ["/members", "users", "Xodimlar"],
@@ -19,6 +19,12 @@ const workspaceMenus = {
   operator: ["field", "analysis", "reports"],
 };
 const companyPrimary = ["dashboard", "field", "stores"];
+// Yon menyudagi bo'limlar (v2): sarlavha va unga kiradigan sahifalar. Menyuda yo'q sahifa ko'rsatilmaydi.
+const groups = [
+  ["Asosiy", ["dashboard", "platform", "analysis", "reports"]],
+  ["Savdo nuqtalari", ["field", "stores", "organizations"]],
+  ["Boshqaruv", ["catalog", "members", "team"]],
+];
 
 export function menuFor(session) {
   if (session.workspaces) return workspaceMenus[session.user?.role] || [];
@@ -53,15 +59,23 @@ export default function Shell({ page, session }) {
       <span className="mark"><Icon name="scan" /></span>
       <span>Rasta<span className="shell-brand-ai"> AI</span>{workspaces && <small className="mobile-organization">{organization}</small>}</span>
     </a>
-    {workspaces && <div className="shell-context"><span className="shell-context-icon"><Icon name="building" /></span><span>{organization}</span></div>}
-    <nav className="shell-links" aria-label="Asosiy menyu">{menu.map(navLink)}</nav>
+    {workspaces && <div className="shell-context"><Icon name="building" />
+      <span><small>{role === "super_admin" ? "Platforma" : "Korxona"}</small><strong>{organization}</strong></span></div>}
+    <nav className="shell-links" aria-label="Asosiy menyu">
+      {(workspaces && role === "super_admin" ? [["Platforma", menu]] : groups)
+        .map(([label, keys]) => [label, keys.filter(key => menu.includes(key))]).filter(([, keys]) => keys.length)
+        .map(([label, keys]) => <div className="shell-group" key={label}><p>{label}</p>{keys.map(navLink)}</div>)}
+    </nav>
     <div className="shell-account">
-      {user && <a className="profile" href="/account" aria-label="Mening hisobim"><Icon name="user" />
-        <span><strong>{user.username}</strong><small>{window.rastaRole(role)}</small></span></a>}
-      <div className="shell-tools"><ThemeButton />
-        {user && <button className="iconbtn" type="button" id="logout" aria-label="Hisobdan chiqish" title="Chiqish"
-          disabled={loggingOut} onClick={logout}><Icon name="exit" /></button>}
+      <div className="shell-user">
+        {user && <a className="profile" href="/account" aria-label="Mening hisobim"><b className="avatar" aria-hidden="true">{user.username.slice(0, 1).toUpperCase()}</b>
+          <span><strong>{user.username}</strong><small>{window.rastaRole(role)}</small></span></a>}
+        <div className="shell-tools"><ThemeButton />
+          {user && <button className="iconbtn" type="button" id="logout" aria-label="Hisobdan chiqish" title="Chiqish"
+            disabled={loggingOut} onClick={logout}><Icon name="exit" /></button>}
+        </div>
       </div>
+      <ThemeSwitch />
     </div>
     {workspaces && <nav className="mobile-nav" aria-label="Mobil menyu">
       {mobile.map(navLink)}

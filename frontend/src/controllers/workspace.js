@@ -28,13 +28,15 @@ export default function mountPage() {
     `<div class="work-empty"><span class="metric-icon">${icon(glyph)}</span><strong>${esc(title)}</strong><p>${esc(message)}</p></div>`;
   let session, editorSubmit;
 
-  function heading(title, subtitle, buttons = "", back = []) {
+  function heading(title, subtitle, buttons = "", back = [], { eyebrow = "", page = title } = {}) {
     $("work-title").textContent = title;
     $("work-subtitle").textContent = subtitle;
+    $("work-eyebrow").textContent = eyebrow;
+    $("work-eyebrow").hidden = !eyebrow;
     actions.innerHTML = buttons;
     rastaBack("work-back", ...back);
     $("workspace").dataset.view = path.slice(1);
-    document.title = title + " · Rasta AI";
+    document.title = page + " · Rasta AI";
   }
   function showError(error) {
     errorBox.textContent = error?.message || "";
@@ -161,7 +163,7 @@ export default function mountPage() {
     const fallback = trend.length > 120 ? "month" : trend.length > 45 ? "week" : "day";
     const detailed = trend.length > 0 && trend[0].gaps !== undefined;       // bo'sh joy va tanish ham kunlar bo'yicha kelgan
     trendState = { trend, total, unit: trendState.unit && trendState.length === trend.length ? trendState.unit : fallback,
-      metric: detailed ? trendState.metric || "count" : "count", length: trend.length };
+      metric: detailed ? trendState.metric || "count" : "count", length: trend.length, body: trendBody };
     return `<section class="card dashboard-panel trend-panel"><div class="panel-heading"><div><h2>Audit faolligi</h2>
       <p>Yuborilgan hisobotlar · Toshkent vaqti</p></div>
       <div class="trend-tools">${detailed ? segmented("Ko‘rsatkich", "metric", Object.entries(trendMetrics), trendState.metric) : ""}
@@ -174,7 +176,7 @@ export default function mountPage() {
     const name = button.dataset.trendUnit ? "unit" : "metric";
     trendState[name] = button.dataset.trendUnit || button.dataset.trendMetric;
     button.parentElement.querySelectorAll("button").forEach(item => item.setAttribute("aria-pressed", String(item === button)));
-    button.closest(".trend-panel").querySelector(".trend-body").innerHTML = trendBody();
+    button.closest(".trend-panel").querySelector(".trend-body").innerHTML = (trendState.body || trendBody)();
   });
   // Oldingi davrga nisbatan o'zgarish: foiz (yoki foiz punkti). inverse — o'sish yomon (bo'sh joylar).
   function delta(current, previous, { inverse = false, points = false } = {}) {
@@ -205,104 +207,168 @@ export default function mountPage() {
     return `<div class="desktop-audits">${desktop}</div><div class="mobile-audits">${mobile}</div>`;
   };
 
+  // ---------- Bosh panel (v2 dizayn) ----------
+  const short = value => value >= 10000 ? `${Math.round(value / 1000)}k`
+    : value >= 1000 ? `${(value / 1000).toFixed(1).replace(".0", "")}k` : count(Math.round(value));
+  const cardHead = (glyph, title, note = "", action = "", tone = "") => `<div class="d2-head"><span class="d2-tile ${tone}">${icon(glyph)}</span>
+    <div><h2>${title}</h2>${note ? `<p>${note}</p>` : ""}</div>${action}</div>`;
+  const more = (href, label = "Barchasi") => `<a class="d2-more" href="${href}">${label}${icon("arrow-right")}</a>`;
+  // Kichik chiziqli grafik: qiymatlar o'zgarmagan yoki bitta bo'lsa chizilmaydi.
+  function spark(values) {
+    const known = values.filter(value => value != null);
+    if (known.length < 2 || new Set(known).size < 2) return "";
+    const max = Math.max(...known), min = Math.min(...known);
+    const points = values.map((value, i) => value == null ? "" :
+      `${(80 * i / (values.length - 1)).toFixed(1)},${(31 - 28 * (value - min) / (max - min)).toFixed(1)}`).filter(Boolean).join(" ");
+    return `<svg class="d2-spark" viewBox="0 0 80 34" preserveAspectRatio="none" aria-hidden="true"><polyline points="${points}" vector-effect="non-scaling-stroke"/></svg>`;
+  }
+  const kpi = (tone, glyph, label, value, note, line = "") => `<article class="d2-kpi ${tone}">
+    <div class="d2-kpi-head"><span class="d2-tile">${icon(glyph)}</span><span>${label}</span></div>
+    <div class="d2-kpi-body"><div><strong>${value}</strong><small class="d2-kpi-note">${note}</small></div>${line}</div></article>`;
+  // Ustunlar — auditlar (chap o'q), chiziq — topilgan mahsulotlar (o'ng o'q).
+  function comboBody() {
+    const { trend, total, unit } = trendState;
+    if (!total) return empty("Faollik hali yo‘q", "Yuborilgan auditlar shu yerda paydo bo‘ladi.", "chart");
+    const buckets = trendBuckets(trend, unit), size = buckets.length;
+    const top = name => Math.ceil(Math.max(1, ...buckets.map(bucket => bucket[name])) / 4) * 4;
+    const audits = top("count"), products = top("products");
+    const ticks = max => [1, .75, .5, .25, 0].map(part => `<span>${short(max * part)}</span>`).join("");
+    const at = (bucket, i) => [(i + .5) * 100 / size, 100 - 100 * bucket.products / products].map(value => value.toFixed(2));
+    const step = Math.ceil(size / (matchMedia("(max-width: 700px)").matches ? 6 : 12));
+    return `<div class="d2-combo">
+      <div class="d2-ticks" aria-hidden="true">${ticks(audits)}</div>
+      <div class="d2-plot" role="img" aria-label="Davr ichida ${count(total)} ta audit yuborilgan">
+        <div class="d2-bars">${buckets.map(item => `<div title="${item.label} · ${count(item.count)} ta audit · ${count(item.products)} ta mahsulot"><i style="--value:${100 * item.count / audits}%"></i></div>`).join("")}</div>
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="${buckets.map((item, i) => at(item, i).join(",")).join(" ")}" vector-effect="non-scaling-stroke"/></svg>
+        ${size <= 31 ? buckets.map((item, i) => { const [x, y] = at(item, i); return `<b style="left:${x}%;top:${y}%"></b>`; }).join("") : ""}
+      </div>
+      <div class="d2-ticks right" aria-hidden="true">${ticks(products)}</div>
+      <div class="d2-axis" aria-hidden="true">${buckets.map((item, i) => `<span>${i % step ? "" : item.label.split("–")[0]}</span>`).join("")}</div>
+    </div>`;
+  }
+  function comboPanel(trend, total) {
+    const fallback = trend.length > 120 ? "month" : trend.length > 45 ? "week" : "day";
+    trendState = { trend, total, unit: trendState.unit && trendState.length === trend.length ? trendState.unit : fallback,
+      metric: "count", length: trend.length, body: comboBody };
+    const tools = `<div class="d2-chart-tools"><div class="d2-legend"><span><i></i>Auditlar</span><span><i class="line"></i>Mahsulotlar</span></div>
+      ${segmented("Guruhlash", "unit", [["day", "Kunlik"], ["week", "Haftalik"], ["month", "Oylik"]], trendState.unit)}</div>`;
+    return `<section class="d2-card trend-panel">${cardHead("chart", "Auditlar dinamikasi", "Auditlar va topilgan mahsulotlar soni · Toshkent vaqti", tools)}
+      <div class="trend-body d2-chart-body">${comboBody()}</div></section>`;
+  }
+  // Brendlar ulushi: eng yirik uchta brend va qolganlari.
+  function brandPanel(shelf, unresolved, href) {
+    const palette = ["var(--signal)", "var(--blue)", "var(--amber)", "var(--violet)"];
+    let content;
+    if (shelf.brands.length) {
+      const whole = Math.max(Math.round(100 * shelf.brands[0].facings / shelf.brands[0].share_pct), shelf.brands.reduce((sum, row) => sum + row.facings, 0));
+      const rows = shelf.brands.slice(0, 3).map(row => [row.brand, row.facings]);
+      const rest = whole - rows.reduce((sum, row) => sum + row[1], 0);
+      if (rest > 0) rows.push(["Boshqalar", rest]);
+      let angle = 0;
+      const arcs = rows.map(([, value], i) => `${palette[i]} ${angle.toFixed(2)}% ${(angle += 100 * value / whole).toFixed(2)}%`).join(", ");
+      content = `<div class="d2-donut"><i style="--arcs:conic-gradient(${arcs})"><b>${count(whole)}</b>mahsulot</i>
+        <ul>${rows.map(([name, value], i) => `<li style="--dot:${palette[i]}"><i></i><span title="${esc(name)}">${esc(name)}</span>
+          <strong>${Math.round(100 * value / whole)}%</strong><small>${count(value)}</small></li>`).join("")}</ul></div>`;
+    } else content = empty("Brendlar hali tanilmadi", "Katalogga mahsulot qo‘shilgach, javondagi brendlar ulushi shu yerda ko‘rinadi.", "box");
+    const filled = shelf.fill_pct == null ? null : Math.round(shelf.fill_pct * 10) / 10;
+    const fill = filled == null
+      ? `<div class="d2-fill"><div><span>Tanilgan brendlar</span><strong>${count(shelf.brand_count)}</strong></div>
+          <div class="d2-fill-note"><span>${count(shelf.product_count)} xil mahsulot</span><span>${count(unresolved)} ta mahsulot aniqlanmagan</span></div></div>`
+      : `<div class="d2-fill"><div><span>Javon to‘liqligi</span><strong>${filled}%</strong></div><i style="--value:${filled}%"></i>
+          <div class="d2-fill-note"><span>To‘ldirilgan ${filled}%</span><span>Taxminan ${count(shelf.missing_facings)} dona yetishmaydi</span></div></div>`;
+    return `<section class="d2-card">${cardHead("tag", "Brendlar ulushi", `Tanilgan mahsulotlar bo‘yicha · ${count(shelf.audits)} ta audit`, more(href, "Batafsil"))}${content}${fill}</section>`;
+  }
+
   async function dashboard(days = requestedDays()) {
-    heading("Bosh panel", session.user.organization, periodLabel + link("/", "Yangi tahlil", true, "plus"));
+    heading("Savdo nuqtalari bo‘yicha umumiy holat", "Javonlar, mahsulotlar va savdo jamoasi natijalari.",
+      periodLabel + link("/reports", "Hisobotlar", false, "report") + link("/", "Yangi tahlil", true, "scan"), [],
+      { eyebrow: `Xush kelibsiz, ${session.user.username} 👋`, page: "Bosh panel" });
     bindPeriod(days, dashboard);
-    const [stats, latest, field] = await Promise.all([
-      rastaJson(`/api/overview?days=${days}`), rastaJson("/api/reports"), rastaJson(`/api/field/overview?days=${days}`)
+    const [stats, latest, field, waiting] = await Promise.all([
+      rastaJson(`/api/overview?days=${days}`), rastaJson("/api/reports"), rastaJson(`/api/field/overview?days=${days}`),
+      rastaJson("/api/reports?status=submitted"),
     ]);
     if ($("days").value !== days) return;
     const before = stats.previous, shelf = stats.shelf, queue = stats.queue;
     const recognition = share(stats.recognized, stats.products);
     const range = {from: stats.trend[0].day, to: stats.trend.at(-1).day};
     const drill = filter => reportsUrl(new URLSearchParams({...range, ...filter}));
-    const statuses = [["submitted",stats.pending],["approved",stats.approved],["returned",stats.returned]];
-    const versus = (change, fallback = "") => change ? `${change} oldingi ${days} kunga nisbatan` : fallback;
-    const perAudit = (value, audits) => audits ? value / audits : null;
-    const gapsEach = perAudit(stats.gaps, stats.reports);
-    const decided = stats.approved + stats.returned;
     const unresolved = stats.products - stats.recognized;        // SKU'si aniqlanmagan (katalogda yo'q yoki faqat brendi ma'lum)
+    const versus = change => change ? `<span title="Oldingi ${days} kunga nisbatan">${change}</span>` : `Oxirgi ${days} kun`;
+    const series = trendBuckets(stats.trend, stats.trend.length > 120 ? "month" : stats.trend.length > 45 ? "week" : "day");
+    const line = pick => spark(series.map(pick));
 
-    // E'tibor talab qiladigan holatlar: kechikkan navbat, qaytarilgan auditlar, auditsiz do'konlar...
+    // Diqqat talab qiladigan holatlar: kechikkan navbat, qaytarilgan auditlar, auditsiz do'konlar...
     const alerts = [];
-    if (queue.stale) alerts.push(["warn", "info", `${count(queue.stale)} ta audit 24 soatdan ortiq tekshiruv kutmoqda`, reportsUrl(new URLSearchParams({status: "submitted"}))]);
-    if (stats.returned) alerts.push(["danger", "refresh", `${count(stats.returned)} ta audit qaytarilgan va hali qayta yuborilmagan`, drill({status: "returned"})]);
-    if (field.backlog.overdue) alerts.push(["danger", "calendar", `${count(field.backlog.overdue)} ta topshiriqning muddati o‘tgan`, "/field"]);
+    if (queue.stale) alerts.push(["red", "clock", `${count(queue.stale)} ta audit 24 soatdan ortiq tekshirilmagan`, "Tekshiruv navbatida kutmoqda", reportsUrl(new URLSearchParams({status: "submitted"}))]);
+    if (stats.returned) alerts.push(["red", "refresh", `${count(stats.returned)} ta audit qaytarilgan`, "Hali qayta yuborilmagan", drill({status: "returned"})]);
+    if (field.backlog.overdue) alerts.push(["amber", "calendar", `${count(field.backlog.overdue)} ta topshiriq muddati o‘tgan`, `${count(field.backlog.pending)} ta topshiriq kutmoqda`, "/field"]);
     const silent = field.stores.filter(store => !store.audits);
-    if (silent.length && field.stores.length) alerts.push(["warn", "store",
-      `${count(silent.length)} ta do‘konda bu davrda audit bo‘lmagan: ${esc(silent.slice(0, 3).map(store => store.name).join(", "))}${silent.length > 3 ? " va boshqalar" : ""}`, "/stores"]);
+    if (silent.length) alerts.push(["violet", "store", `${count(silent.length)} ta do‘konda bu davrda audit yo‘q`,
+      esc(silent.slice(0, 2).map(store => store.name).join(", ")) + (silent.length > 2 ? ` +${silent.length - 2}` : ""), "/stores"]);
     const worst = stats.store_activity.filter(row => row.gaps).sort((a, b) => b.gaps / b.reports - a.gaps / a.reports)[0];
-    if (worst && worst.gaps / worst.reports >= 1) alerts.push(["warn", "empty",
-      `«${esc(worst.name)}» do‘konida har auditda o‘rtacha ${(worst.gaps / worst.reports).toFixed(1)} ta bo‘sh joy`, drill({store_id: worst.id})]);
-    if (recognition != null && recognition < 70 && unresolved) alerts.push(["info", "box",
-      `Mahsulotlarning ${100 - recognition}% i tanilmadi — katalogni to‘ldirish aniqlikni oshiradi`, "/admin"]);
+    if (worst && worst.gaps / worst.reports >= 1) alerts.push(["amber", "empty", `${esc(worst.name)}: bo‘sh joylar ko‘p`,
+      `Har auditda o‘rtacha ${(worst.gaps / worst.reports).toFixed(1)} ta bo‘sh joy`, drill({store_id: worst.id})]);
+    if (recognition != null && recognition < 70 && unresolved) alerts.push(["blue", "box", `Mahsulotlarning ${100 - recognition}% i tanilmadi`,
+      "Katalogni to‘ldirish aniqlikni oshiradi", "/admin"]);
+    const item = (tone, glyph, title, note, href) => `<li><a class="d2-item" href="${href}"><span class="d2-tile ${tone}">${icon(glyph)}</span>
+      <span><b>${title}</b><small>${note}</small></span>${icon("chevron")}</a></li>`;
+    const team = stats.operator_activity, busiest = Math.max(1, ...team.map(row => row.reports));
 
-    body.innerHTML = `<div class="work-metrics">
-      ${metric("Kelgan auditlar", count(stats.reports), "report", "green", versus(delta(stats.reports, before.reports), `Oxirgi ${days} kun`))}
-      ${metric("Tekshiruv navbati", count(queue.open), "info", "amber", queue.stale ? `${count(queue.stale)} tasi 24 soatdan ortiq kutmoqda` : "Kechikkan audit yo‘q")}
-      ${metric("Kuzatilgan do‘konlar", `${count(stats.stores)}<small> / ${count(field.stores.length)}</small>`, "store", "blue", versus(delta(stats.stores, before.stores)))}
-      ${metric("SKU tanish", percent(recognition), "scan", "violet",
-        (stats.products ? `${count(stats.recognized)} / ${count(stats.products)} mahsulot` : "") + (before.products ? ` · ${delta(recognition, share(before.recognized, before.products), {points: true})}` : ""))}
-      ${metric("Topilgan bo‘sh joylar", count(stats.gaps), "empty", "amber",
-        (gapsEach == null ? "" : `Auditga o‘rtacha ${gapsEach.toFixed(1)} ta`) + (before.reports ? ` · ${delta(stats.gaps, before.gaps, {inverse: true})}` : ""))}
-      ${metric("Tasdiqlash ulushi", percent(share(stats.approved, decided)), "check", "green",
-        decided ? `${count(stats.approved)} tasdiqlangan · ${count(stats.returned)} qaytarilgan` : "Hali ko‘rib chiqilmagan")}
-      ${metric("Tekshiruv vaqti", reviewTime(stats.review_seconds), "clock", "blue", "Yuborilgandan qarorgacha, o‘rtacha")}
-      ${metric("SKU aniqlanmagan", count(unresolved), "box", "violet",
-        stats.products ? `Topilgan mahsulotlarning ${percent(share(unresolved, stats.products))} · <a class="table-drill" href="/admin">Katalogni to‘ldirish</a>` : "")}</div>
-      <section class="card work-section operations-panel"><div class="panel-heading"><div><h2>Agentlar ishi</h2>
-        <p>Tanlangan davrdagi tashrif va topshirishlar</p></div>${link("/field", "Tashriflar", false, "visit")}</div>
-        <div class="operations-grid">
-          <div><small>Tashriflar</small><strong>${count(field.totals.visits)}</strong><span>${count(field.totals.finished)} ta yakunlangan</span></div>
-          <div><small>Qamrab olingan do‘konlar</small><strong>${count(field.visited_stores)} / ${count(field.stores.length)}</strong>
-            <span>${percent(share(field.visited_stores, field.stores.length))} qamrov</span></div>
-          <div><small>Topshirilgan tovar</small><strong>${count(field.totals.units)}</strong><span>dona</span></div>
-          <div><small>Bajarilgan topshiriqlar</small><strong>${count(field.totals.tasks_done)}</strong><span>${count(field.backlog.pending)} ta kutmoqda · ${count(field.backlog.overdue)} ta muddati o‘tgan</span></div>
-        </div></section>
-      <div class="dashboard-grid">
-        ${trendPanel(stats.trend, stats.reports, link(drill({}), "Auditlarni ko‘rish", false, "arrow-right"))}
-        <section class="card dashboard-panel"><div class="panel-heading"><div><h2>Audit holati</h2><p>Tanlangan davr</p></div></div>
-          ${stats.reports ? `<div class="status-track" aria-hidden="true">${statuses.map(([status,value]) =>
-            `<i class="${status}" style="flex:${value}"${value ? "" : " hidden"}></i>`).join("")}</div>` : ""}
-          ${statuses.map(([status,value]) => `<a class="state-line drill-link" href="${drill({status})}">${reportTag(status)}<strong>${count(value)} ${icon("arrow-right")}</strong></a>`).join("")}
-          <div class="state-line"><span>Jami ochiq navbat</span><strong>${count(queue.open)}</strong></div>
-          <div class="state-line"><span>O‘rtacha tekshiruv vaqti</span><strong>${reviewTime(stats.review_seconds)}</strong></div></section>
+    body.innerHTML = `<div class="d2">
+      <div class="d2-kpis">
+        ${kpi("green", "report", "Jami auditlar", count(stats.reports), versus(delta(stats.reports, before.reports)), line(bucket => bucket.count))}
+        ${kpi("blue", "box", "Mahsulotlar", count(stats.products), versus(delta(stats.products, before.products)), line(bucket => bucket.products))}
+        ${kpi("teal", "scan", "Tanish aniqligi", percent(recognition),
+          before.products && recognition != null ? versus(delta(recognition, share(before.recognized, before.products), {points: true})) : `${count(stats.recognized)} ta tanildi`,
+          line(bucket => bucket.products ? 100 * bucket.recognized / bucket.products : null))}
+        ${kpi("amber", "store", "Do‘konlar", `${count(stats.stores)}<small> / ${count(field.stores.length)}</small>`, versus(delta(stats.stores, before.stores)))}
+        ${kpi("violet", "route", "Tashriflar", count(field.totals.visits), `${count(field.visited_stores)} ta do‘konda`)}
+        ${kpi("red", "alert", "Bo‘sh joylar", count(stats.gaps),
+          before.reports ? versus(delta(stats.gaps, before.gaps, {inverse: true})) : (stats.reports ? `Auditga o‘rtacha ${(stats.gaps / stats.reports).toFixed(1)} ta` : ""),
+          line(bucket => bucket.gaps))}
       </div>
-      ${stats.reports ? `<div class="dashboard-grid">
-        <section class="card dashboard-panel"><div class="panel-heading"><div><h2>Brendlar ulushi</h2>
-          <p>Tanilgan mahsulotlar soni bo‘yicha · ${count(shelf.audits)} ta audit</p></div></div>
-          ${shelf.brands.length ? barList(shelf.brands, row => bar(esc(row.brand), `${row.share_pct}%`, 100 * row.facings / shelf.brands[0].facings,
-              `${count(row.facings)} ta mahsulot · ${count(row.audits)} ta auditda`))
-            : empty("Brendlar hali tanilmadi", "Katalogga mahsulot qo‘shilgach, javondagi brendlar ulushi shu yerda ko‘rinadi.", "box")}</section>
-        <section class="card dashboard-panel"><div class="panel-heading"><div><h2>Javon holati</h2><p>Tanlangan davr auditlari bo‘yicha</p></div></div>
-          <div class="state-line"><span>Javon to‘liqligi</span><strong>${shelf.fill_pct == null ? "—" : `${Math.round(shelf.fill_pct)}%`}</strong></div>
-          <div class="state-line"><span>Taxminiy yetishmayotgan mahsulot</span><strong>${count(shelf.missing_facings)} dona</strong></div>
-          <div class="state-line"><span>Tanilgan brendlar</span><strong>${count(shelf.brand_count)}</strong></div>
-          <div class="state-line"><span>Tanilgan mahsulot turlari</span><strong>${count(shelf.product_count)}</strong></div>
-          <div class="state-line"><span>SKU aniqlanmagan mahsulotlar</span><strong>${count(unresolved)}</strong></div>
-          ${shelf.fill_pct == null ? "" : `<p class="panel-note">To‘liqlik zona belgilangan ${count(shelf.fill_audits)} ta auditda o‘lchangan.</p>`}</section>
+      <div class="d2-row">${comboPanel(stats.trend, stats.reports)}${brandPanel(shelf, unresolved, drill({}))}</div>
+      <div class="d2-row three">
+        <section class="d2-card">${cardHead("alert", "Diqqat talab qiladi", "Kechikishlar va xavfli holatlar",
+            alerts.length ? `<span class="d2-badge">${count(alerts.length)} ta</span>` : '<span class="d2-badge calm">Joyida</span>', "amber")}
+          ${alerts.length ? `<ul class="d2-list">${alerts.slice(0, 4).map(alert => item(...alert)).join("")}</ul>`
+            : empty("Hammasi joyida", "Kechikkan audit, muddati o‘tgan topshiriq yoki auditsiz do‘kon yo‘q.", "check")}</section>
+        <section class="d2-card">${cardHead("check-circle", "Tekshiruv navbati",
+            queue.open ? `${count(queue.open)} ta audit qaror kutmoqda${stats.review_seconds == null ? "" : ` · o‘rtacha ${reviewTime(stats.review_seconds)}`}` : "Qaror kutayotgan audit yo‘q",
+            more(reportsUrl(new URLSearchParams({status: "submitted"}))))}
+          ${waiting.reports.length ? `<ul class="d2-list">${waiting.reports.slice(0, 4).map(row => item("", "store", esc(row.store || "Do‘kon belgilanmagan"),
+              `${esc(row.author)} · ${count(row.products)} mahsulot · ${esc(rastaDate(row.submitted || row.created))}`, reportUrl(row.id, new URLSearchParams({status: "submitted"})))).join("")}</ul>`
+            : empty("Navbat bo‘sh", "Yuborilgan auditlarning hammasi ko‘rib chiqilgan.", "check")}</section>
+        <section class="d2-card">${cardHead("route", "Agentlar ishi", "Tanlangan davrdagi tashrif va topshirishlar", more("/field", "Tashriflar"), "violet")}
+          <div class="d2-stats">
+            <div><span>Tashriflar</span><strong>${count(field.totals.visits)}</strong><span>${count(field.totals.finished)} ta yakunlangan</span></div>
+            <div><span>Qamrov</span><strong>${count(field.visited_stores)} / ${count(field.stores.length)}</strong><span>${percent(share(field.visited_stores, field.stores.length))} do‘kon</span></div>
+            <div><span>Topshirilgan tovar</span><strong>${count(field.totals.units)}</strong><span>dona</span></div>
+            <div><span>Bajarilgan topshiriqlar</span><strong>${count(field.totals.tasks_done)}</strong><span>${count(field.backlog.pending)} ta kutmoqda</span></div>
+          </div></section>
       </div>
-      <div class="dashboard-grid">
-        <section class="card dashboard-panel"><div class="panel-heading"><div><h2>Eng ko‘p uchragan mahsulotlar</h2>
-          <p>Javondagi soni bo‘yicha</p></div>${link("/admin", "Katalog")}</div>
-          ${shelf.products.length ? barList(shelf.products, row => bar(esc(row.name), `${count(row.facings)} ta`, 100 * row.facings / shelf.products[0].facings,
+      <div class="d2-row">
+        <section class="d2-card">${cardHead("report", "So‘nggi auditlar", "", more("/reports"))}
+          ${latest.reports.length ? reportRows(latest.reports.slice(0, 5)) : empty("Hisobotlar hali yo‘q", "Jamoa birinchi auditni yuborgach, uni shu yerda ko‘rasiz.")}</section>
+        <section class="d2-card">${cardHead("trophy", "Agentlar reytingi", "Auditlar va tasdiqlash ulushi", more("/members"))}
+          ${team.length ? `<ol class="d2-rank">${team.slice(0, 5).map((row, i) => {
+              const decided = row.approved + row.returned;
+              return `<li><i>${i + 1}</i><b aria-hidden="true">${esc(row.username.slice(0, 1).toUpperCase())}</b>
+                <div><span><a href="${drill({author_id: row.id})}">${esc(row.username)}</a><span>${count(row.reports)} audit${decided ? ` · ${share(row.approved, decided)}%` : ""}</span></span>
+                <i style="--value:${Math.max(4, 100 * row.reports / busiest)}%"></i></div></li>`;
+            }).join("")}</ol>` : empty("Faollik hali yo‘q", "Agentlar audit yuborgach, reyting shu yerda ko‘rinadi.", "users")}</section>
+      </div>
+      ${stats.reports ? `<div class="d2-row">
+        <section class="d2-card">${cardHead("store", "Do‘konlar kesimida", "Audit, bo‘sh joy va tanish ulushi", more("/stores", "Do‘konlar"))}
+          ${table(["Do‘kon", "Audit", "Bo‘sh joy", "Tanish", "So‘nggi audit"], stats.store_activity.map(row => `<tr><td><a class="table-drill" href="${drill({store_id: row.id})}">${esc(row.name)}</a></td>
+            <td>${count(row.reports)}</td><td>${count(row.gaps)}</td><td>${percent(share(row.recognized, row.products))}</td><td>${esc(rastaDate(row.last_submission))}</td></tr>`).join(""))}</section>
+        <section class="d2-card">${cardHead("box", "Eng ko‘p uchragan mahsulotlar", "Javondagi soni bo‘yicha", more("/admin", "Katalog"), "blue")}
+          ${shelf.products.length ? barList(shelf.products.slice(0, 5), row => bar(esc(row.name), `${count(row.facings)} ta`, 100 * row.facings / shelf.products[0].facings,
               `${row.brand ? esc(row.brand) + " · " : ""}${count(row.audits)} ta auditda`))
             : empty("Mahsulotlar hali tanilmadi", "Tanilgan mahsulotlar reytingi shu yerda ko‘rinadi.", "box")}</section>
-        <section class="card dashboard-panel"><div class="panel-heading"><div><h2>E’tibor talab qiladi</h2><p>Hozir hal qilinishi kerak bo‘lgan holatlar</p></div></div>
-          ${alerts.length ? `<div class="alert-list">${alerts.map(([tone, glyph, text, href]) =>
-              `<a class="alert-line ${tone}" href="${href}">${icon(glyph)}<span>${text}</span>${icon("arrow-right")}</a>`).join("")}</div>`
-            : empty("Hammasi joyida", "Kechikkan audit, muddati o‘tgan topshiriq yoki auditsiz do‘kon yo‘q.", "check")}</section>
-      </div>
-      <div class="dashboard-grid even">
-        <section class="card dashboard-panel"><div class="panel-heading"><h2>Do‘konlar kesimida</h2>${link("/stores","Do‘konlar")}</div>
-        ${table(["Do‘kon","Audit","Bo‘sh joy","Tanish","So‘nggi audit"], stats.store_activity.map(row => `<tr><td><a class="table-drill" href="${drill({store_id:row.id})}">${esc(row.name)}</a></td>
-          <td>${count(row.reports)}</td><td>${count(row.gaps)}</td><td>${percent(share(row.recognized, row.products))}</td><td>${esc(rastaDate(row.last_submission))}</td></tr>`).join(""))}</section>
-        <section class="card dashboard-panel"><div class="panel-heading"><h2>Jamoa faolligi</h2>${link("/members","Xodimlar")}</div>
-        ${table(["Hisob","Audit","Tasdiqlangan","Qaytarilgan","Tanish"], stats.operator_activity.map(row => `<tr><td><a class="table-drill" href="${drill({author_id:row.id})}">${esc(row.username)}</a></td>
-          <td>${count(row.reports)}</td><td>${count(row.approved)}</td><td>${count(row.returned)}</td><td>${percent(share(row.recognized, row.products))}</td></tr>`).join(""))}</section>
       </div>` : ""}
-      <section class="card work-section"><div class="panel-heading"><div><h2>So‘nggi hisobotlar</h2><p>Korxona jamoasidan yuborilgan auditlar</p></div>${link("/reports", "Barchasi")}</div>
-        ${latest.reports.length ? reportRows(latest.reports.slice(0,5)) : empty("Hisobotlar hali yo‘q", "Jamoa birinchi auditni yuborgach, uni shu yerda ko‘rasiz.")}</section>`;
+    </div>`;
   }
 
   function requestedDays() {
