@@ -75,7 +75,7 @@ def client(tmp_path, monkeypatch):
 def test_pages_served(client):
     if not (web.STATIC / "index.html").is_file():
         pytest.skip("React distribution is built in the frontend job")
-    for route in ("/", "/admin", "/login", "/dashboard", "/field"):
+    for route in ("/", "/admin", "/login", "/dashboard", "/field", "/landing"):
         page = client.get(route)
         assert page.status_code == 200
         assert '<div id="root"></div>' in page.text

@@ -624,7 +624,7 @@ def create_app(cfg: Optional[Config] = None, public: bool = False, *,
             return FileResponse(index, headers={"Cache-Control": "no-cache"})
 
         for path in ("/", "/admin", "/login", "/team", "/account", "/dashboard", "/reports",
-                     "/organizations", "/platform", "/members", "/stores", "/field"):
+                     "/organizations", "/platform", "/members", "/stores", "/field", "/landing"):
             app.add_api_route(path, page, methods=["GET"], include_in_schema=False)
 
     @app.get("/media/{sku}/{name}")
