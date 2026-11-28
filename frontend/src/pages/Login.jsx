@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
-import { Icon, ThemeButton } from "../shared.jsx";
+import { Icon } from "../shared.jsx";
+import { Shelf } from "../components/landing/Compare.jsx";
+
+const SHELF = ["ooyyy_oo", "ggbbggrr", "yyoorr_b"];
 
 function target(session, routes) {
   const next = new URLSearchParams(location.search).get("next");
@@ -38,45 +41,52 @@ export default function Login({ session, routes }) {
     }
   }
   const message = error || (session?.unavailable ? "Serverga ulanib bo‘lmadi. Keyinroq urinib ko‘ring." : "");
-  return <main className="login-layout">
-    <section className="login-main">
-      <div className="login-brand">
-        <a className="logo" href="/"><span className="mark"><Icon name="scan" /></span><span>Rasta<span className="brand-ai"> AI</span></span></a>
-        <ThemeButton />
+  return <main className="login-v2">
+    <section className="login-v2-hero">
+      <a className="logo" href="/"><span className="mark"><Icon name="scan" /></span><span>Rasta AI<small>Savdo nuqtalari uchun AI</small></span></a>
+      <p className="login-v2-badge">Javon tahlili sun’iy intellekt bilan</p>
+      <h1>Savdo nuqtalari uchun aqlli yechim</h1>
+      <p className="login-v2-lead">Javonni suratga oling — mahsulotlar, raqobatchilar ulushi va bo‘sh joylar bir necha soniyada tayyor.
+        Savdo jamoangizni bitta panelda boshqaring.</p>
+      <div className="login-v2-demo" aria-hidden="true">
+        <div className="login-v2-shelf"><Shelf rows={SHELF} marked /></div>
+        <ul className="login-v2-facts">
+          <li style={{ "--tone": "var(--teal)" }}><span><Icon name="scan" /></span><div><b>Mahsulotni taniydi</b>katalogingiz bo‘yicha</div></li>
+          <li style={{ "--tone": "var(--signal)" }}><span><Icon name="layers" /></span><div><b>Javondagi ulush</b>brendlar kesimida</div></li>
+          <li style={{ "--tone": "var(--danger)" }}><span><Icon name="alert" /></span><div><b>Bo‘sh joylar</b>avtomatik aniqlanadi</div></li>
+        </ul>
       </div>
-      <div className="login-form" aria-labelledby="login-title">
-        <h1 id="login-title">Hisobga kirish</h1>
-        <p>Jamoangiz bergan login va parolni kiriting.</p>
-        <form id="login-form" method="post" onSubmit={submit}>
-          <div className="login-field">
-            <label htmlFor="login-name">Login</label>
-            <input className="input" id="login-name" name="username" autoComplete="username" autoCapitalize="none" spellCheck={false}
-              placeholder="Loginingiz" required maxLength={64} aria-describedby="error" />
-          </div>
-          <div className="login-field">
-            <label htmlFor="login-password">Parol</label>
-            <div className="password-input">
-              <input className="input" id="login-password" name="password" type={reveal ? "text" : "password"}
-                autoComplete="current-password" placeholder="Parolingiz" required maxLength={128} aria-describedby="error" />
-              <button className="iconbtn" id="toggle-password" type="button"
-                aria-label={reveal ? "Parolni yashirish" : "Parolni ko‘rsatish"} aria-pressed={reveal} onClick={() => setReveal(value => !value)}>
-                <Icon name={reveal ? "eye-off" : "eye"} />
-              </button>
-            </div>
-          </div>
-          <div className="login-error" id="error" role="alert" hidden={!message}>{message}</div>
-          <button className="btn primary lg block login-submit" type="submit" disabled={pending || !session}>
-            <span id="submit-text">{pending ? "Kirilmoqda…" : "Kirish"}</span><span className="submit-icon"><Icon name="arrow-right" /></span>
-          </button>
-        </form>
-      </div>
+      <ul className="login-v2-points">
+        {["Javon tahlili", "Mahsulotni tanish", "Analitika", "Tashrif nazorati"].map(point => <li key={point}><Icon name="check-circle" />{point}</li>)}
+      </ul>
+      <p className="login-v2-copy">© 2026 Rasta AI</p>
     </section>
-    <aside className="login-visual" aria-label="Rasta AI haqida">
-      <img className="login-photo" src="/static/login-shelf.webp" alt="" fetchPriority="high" />
-      <div className="login-caption">
-        <p className="login-visual-title">Javondagi holatni<br /> bir qarashda ko‘ring.</p>
-        <p>Mahsulotlar, javondagi ulush va bo‘sh joylar tahlili.</p>
-      </div>
-    </aside>
+    <section className="login-v2-card" aria-labelledby="login-title">
+      <h2 id="login-title">Tizimga kirish</h2>
+      <p>Kompaniyangiz bergan login va parol bilan kiring.</p>
+      <form id="login-form" method="post" onSubmit={submit}>
+        <div className="login-field">
+          <label htmlFor="login-name">Login</label>
+          <div className="login-v2-input"><Icon name="user" />
+            <input className="input" id="login-name" name="username" autoComplete="username" autoCapitalize="none" spellCheck={false}
+              placeholder="Foydalanuvchi nomi" required maxLength={64} aria-describedby="error" /></div>
+        </div>
+        <div className="login-field">
+          <label htmlFor="login-password">Parol</label>
+          <div className="login-v2-input"><Icon name="lock" />
+            <input className="input" id="login-password" name="password" type={reveal ? "text" : "password"}
+              autoComplete="current-password" placeholder="Parolingiz" required maxLength={128} aria-describedby="error" />
+            <button className="iconbtn" id="toggle-password" type="button"
+              aria-label={reveal ? "Parolni yashirish" : "Parolni ko‘rsatish"} aria-pressed={reveal} onClick={() => setReveal(value => !value)}>
+              <Icon name={reveal ? "eye-off" : "eye"} />
+            </button></div>
+        </div>
+        <div className="login-error" id="error" role="alert" hidden={!message}>{message}</div>
+        <button className="login-submit" type="submit" disabled={pending || !session}>
+          <Icon name="arrow-right" /><span id="submit-text">{pending ? "Kirilmoqda…" : "Kirish"}</span>
+        </button>
+      </form>
+      <p className="login-v2-note"><Icon name="check-circle" />Har bir kompaniya ma’lumotlari alohida va himoyalangan holda saqlanadi.</p>
+    </section>
   </main>;
 }

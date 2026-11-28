@@ -5,7 +5,11 @@ export default function mountPage() {
 
   rastaSession.then(session => {
     if (!session.enabled) { location.replace("/"); return; }
-    if (session.user) document.getElementById("account-name").textContent = session.user.username;
+    if (!session.user) return;
+    document.getElementById("account-name").textContent = session.user.username;
+    document.getElementById("account-avatar").textContent = session.user.username.slice(0, 2).toUpperCase();
+    document.getElementById("account-role").textContent = rastaRole(session.user.role);
+    document.getElementById("account-org").textContent = session.user.organization || "";
   });
   passwordForm.onsubmit = async event => {
     event.preventDefault();

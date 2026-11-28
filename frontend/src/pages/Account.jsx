@@ -2,7 +2,14 @@ export default function Account() {
   return (
     <>
       <main className="page workspace-page">
-          <div className="page-head"><div><h1>Mening hisobim</h1><p id="account-name"></p></div></div>
+          <section className="card profile-hero">
+            <div className="profile-banner" aria-hidden="true"></div>
+            <div className="profile-id">
+              <b className="profile-avatar" id="account-avatar" aria-hidden="true"></b>
+              <div><h1 id="account-name">Mening hisobim</h1>
+                <p><span className="work-tag approved" id="account-role"></span><span id="account-org"></span></p></div>
+            </div>
+          </section>
           <section className="card card-pad account-card">
             <h2>Parolni almashtirish</h2>
             <form id="password-form" method="post">

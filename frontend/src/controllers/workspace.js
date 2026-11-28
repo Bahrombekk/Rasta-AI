@@ -31,7 +31,7 @@ export default function mountPage() {
   function heading(title, subtitle, buttons = "", back = [], { eyebrow = "", page = title } = {}) {
     $("work-title").textContent = title;
     $("work-subtitle").textContent = subtitle;
-    $("work-eyebrow").textContent = eyebrow;
+    $("work-eyebrow").innerHTML = eyebrow;
     $("work-eyebrow").hidden = !eyebrow;
     actions.innerHTML = buttons;
     rastaBack("work-back", ...back);
@@ -198,7 +198,7 @@ export default function mountPage() {
       rows.map(row => `<tr><td><div class="store-cell"><span class="store-icon">${icon("store")}</span>
         <span><strong>${esc(row.store || "Do‘kon belgilanmagan")}</strong><small>${esc(row.author)}</small></span></div></td>
         <td>${reportTag(row.status)}</td><td>${count(row.products)}</td><td>${count(row.gaps)}</td>
-        <td>${esc(rastaDate(row.submitted || row.created))}</td><td>${link(reportUrl(row.id, filters), "Ochish", false, "arrow-right")}</td></tr>`).join(""));
+        <td>${esc(rastaDate(row.submitted || row.created))}</td><td><a class="iconbtn" href="${reportUrl(row.id, filters)}" aria-label="Hisobotni ochish" title="Ochish">${icon("eye")}</a></td></tr>`).join(""));
     const mobile = rows.map(row => `<a class="mobile-audit" href="${reportUrl(row.id, filters)}">
       <div><strong>${esc(row.store || "Do‘kon belgilanmagan")}</strong><small>${esc(row.author)} · ${esc(rastaDate(row.submitted || row.created))}</small></div>
       ${reportTag(row.status)}
@@ -282,7 +282,7 @@ export default function mountPage() {
   async function dashboard(days = requestedDays()) {
     heading("Savdo nuqtalari bo‘yicha umumiy holat", "Javonlar, mahsulotlar va savdo jamoasi natijalari.",
       periodLabel + link("/reports", "Hisobotlar", false, "report") + link("/", "Yangi tahlil", true, "scan"), [],
-      { eyebrow: `Xush kelibsiz, ${session.user.username} 👋`, page: "Bosh panel" });
+      { eyebrow: `Xush kelibsiz, ${esc(session.user.username)} 👋`, page: "Bosh panel" });
     bindPeriod(days, dashboard);
     const [stats, latest, field, waiting] = await Promise.all([
       rastaJson(`/api/overview?days=${days}`), rastaJson("/api/reports"), rastaJson(`/api/field/overview?days=${days}`),
@@ -451,8 +451,8 @@ export default function mountPage() {
     const filters = reportFilters();
     const offset = Number(queries.get("offset")) || 0;
     const canExport = manager && filters.get("status") !== "draft";
-    heading(manager ? "Hisobotlar" : "Mening hisobotlarim",
-      "Auditlarni oching va tekshiruv holatini kuzating.", link("/", "Yangi tahlil", true, "plus"));
+    heading(manager ? "Hisobotlar" : "Mening hisobotlarim", "Auditlarni oching, filtrlang va tekshiruv holatini kuzating.",
+      (canExport ? button("csv-export", "CSV yuklash", "download", false) : "") + link("/", "Yangi tahlil", true, "plus"));
     const params = new URLSearchParams(filters);
     params.set("offset", String(offset));
     const [data, {stores}, {users}] = await Promise.all([
@@ -464,19 +464,26 @@ export default function mountPage() {
       ${items.map(([value,text]) => `<option value="${esc(value)}">${esc(text)}</option>`).join("")}</select></label>`;
     const dateField = (label, name) => `<label class="field"><span>${label}</span><input class="input" name="${name}" type="date"></label>`;
     const paged = nextOffset => reportsUrl(new URLSearchParams({...Object.fromEntries(filters), offset: nextOffset}));
-    body.innerHTML = `<section class="card work-section report-list">
+    const current = filters.get("status") || "";
+    const tab = (status, label) => {
+      const next = new URLSearchParams(filters);
+      if (status) next.set("status", status); else next.delete("status");
+      return `<a class="chip" href="${reportsUrl(next)}"${status === current ? ' aria-current="true"' : ""}>${label}${status === current ? `<small>${count(data.total)}</small>` : ""}</a>`;
+    };
+    body.innerHTML = `<nav class="chip-row" aria-label="Holat bo‘yicha">${tab("", "Barchasi")}${tab("submitted", "Tekshiruvda")}
+        ${tab("approved", "Tasdiqlangan")}${tab("returned", "Qaytarilgan")}${tab("draft", "Qoralama")}</nav>
+      <section class="card work-section report-list">
       <div class="panel-heading"><div><h2>Auditlar ro‘yxati</h2><p>${count(data.total)} ta natija</p></div>
       <div class="page-actions">
         <button class="btn filter-toggle" id="filter-toggle" type="button" aria-controls="report-filters" aria-expanded="false">${icon("search")}
-          Filtrlar${filters.size ? ` (${filters.size})` : ""}</button>
-        ${canExport ? button("csv-export", "CSV yuklash", "download", false) : ""}</div></div>
+          Filtrlar${filters.size ? ` (${filters.size})` : ""}</button></div></div>
       <form class="report-filters" id="report-filters" data-collapsed="true">
-        ${select("Holat", "status", "Barcha yuborilgan", Object.entries(statusNames))}
+        <input type="hidden" name="status">
         ${select("Do‘kon", "store_id", "Barcha do‘konlar", stores.map(store => [store.id, store.name]))}
         ${manager ? select("Yuborgan", "author_id", "Barcha xodimlar", users.map(user => [user.id, user.username])) : ""}
         ${dateField("Boshlanish", "from")}${dateField("Tugash", "to")}
         <div class="filter-actions"><button class="btn primary" type="submit">${icon("search")} Filtrlash</button>
-          ${filters.size ? '<a class="btn ghost" href="/reports">Tozalash</a>' : ""}</div>
+          ${filters.size ? `<a class="btn ghost" href="${current ? reportsUrl(new URLSearchParams({status: current})) : "/reports"}">Tozalash</a>` : ""}</div>
       </form>
       <div class="err" id="report-error" role="alert"></div>
       ${data.reports.length ? reportRows(data.reports, filters) : empty("Hisobotlar topilmadi", "Filtrlarni o‘zgartiring yoki yangi tahlil yarating.")}
@@ -525,32 +532,54 @@ export default function mountPage() {
     const endpoint = "/api/reports/" + encodeURIComponent(id);
     const report = await rastaJson(endpoint);
     const result = report.result, summary = result.summary;
-    heading(report.store || "Javon auditi", `${report.author} · ${rastaDate(report.submitted || report.created)}`,
-      "", [reportsUrl(reportFilters()), "Hisobotlar"]);
     const showReview = session.user.role === "org_admin" && report.status === "submitted";
     const canSend = report.author === session.user.username && ["draft", "returned"].includes(report.status);
-    body.innerHTML = `<div class="detail-grid">
-      <section class="card work-section">
-        <div class="panel-heading"><h2>Javon rasmi</h2><label class="check-field"><input id="marked" type="checkbox" checked> Belgilar</label></div>
-        <div class="audit-image" id="audit-image"><img src="${endpoint}/photo" alt="Hisobotdagi javon rasmi"><div id="audit-overlay" aria-hidden="true"></div></div>
-      </section>
-      <div class="dashboard-grid detail-side">
-        <section class="card dashboard-panel"><div class="panel-heading"><h2>Natija</h2>${reportTag(report.status)}</div>
-          <div class="state-line">Topilgan mahsulotlar <strong>${count(summary.num_products)}</strong></div>
-          <div class="state-line">Tanilgan SKU <strong>${count(summary.num_known)}</strong></div>
-          <div class="state-line">Bo‘sh joylar <strong>${count(summary.oos_gaps)}</strong></div>
-          ${report.note ? `<p class="audit-note">${esc(report.note)}</p>` : ""}
-          ${report.feedback ? `<p class="audit-note"><strong>Admin izohi</strong><br>${esc(report.feedback)}</p>` : ""}
-          <div class="report-actions">
-            ${showReview ? button("approve", "Tasdiqlash", "check") + button("return", "Qaytarish", "refresh", false) : ""}
-            ${canSend ? button("resubmit", "Hisobotni yuborish", "upload") : ""}
-          </div></section>
-        <section class="card dashboard-panel"><div class="panel-heading"><h2>Javondagi mahsulotlar</h2></div>
-          ${summary.products.length ? summary.products.map(product => `<div class="state-line"><span>${esc(product.name)}</span><strong>${count(product.facings)} ta</strong></div>`).join("")
-          : '<p class="work-loading">SKU aniqlanmadi.</p>'}</section>
-        ${report.events.length ? `<section class="card dashboard-panel"><div class="panel-heading"><h2>Harakatlar tarixi</h2></div>
-          <ol class="audit-events">${report.events.map(event => `<li>${reportTag(event.status)}<small>${esc(event.username)} · ${esc(rastaDate(event.created))}</small>
-            ${event.note ? `<p>${esc(event.note)}</p>` : ""}</li>`).join("")}</ol></section>` : ""}
+    heading(`${report.store || "Javon auditi"} — javon auditi`, `Yuborgan: ${report.author} · ${rastaDate(report.submitted || report.created)}`,
+      canSend ? button("resubmit", "Hisobotni yuborish", "upload") : "", [reportsUrl(reportFilters()), "Hisobotlar"],
+      { eyebrow: reportTag(report.status), page: report.store || "Javon auditi" });
+    const found = summary.num_products, known = summary.num_known;
+    const missing = summary.num_unknown ?? found - known;
+    const dots = ["var(--signal)", "var(--blue)", "var(--amber)", "var(--violet)", "var(--teal)", "var(--danger)"];
+    const eventNames = { submitted: "Agent yubordi", approved: "Tasdiqlandi", returned: "Qaytarildi", draft: "Qoralama saqlandi" };
+    const eventIcons = { submitted: "upload", approved: "check", returned: "refresh", draft: "report" };
+    body.innerHTML = `<div class="d2">
+      <div class="d2-kpis" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
+        ${kpi("blue", "box", "Aniqlangan", count(found), "mahsulot")}
+        ${kpi("teal", "scan", "Tanish aniqligi", percent(share(known, found)), `${count(known)} ta tanildi`)}
+        ${kpi(summary.oos_gaps ? "red" : "green", "check-circle", "Bo‘sh joylar", count(summary.oos_gaps), summary.oos_facings ? `taxminan ${count(summary.oos_facings)} dona` : "")}
+        ${kpi("green", "layers", "Javon to‘liqligi", summary.fill_pct == null ? "—" : `${Math.round(summary.fill_pct)}%`, summary.fill_pct == null ? "zona belgilanmagan" : "")}
+        ${kpi("amber", "alert", "Katalogda yo‘q", count(missing), "mahsulot")}
+      </div>
+      <div class="review-grid">
+        <div>
+          <section class="d2-card">${cardHead("image", "Javon rasmi", `${count(result.detections.length)} ta belgi · ${count(result.gaps.length)} ta bo‘sh joy`,
+              `<div class="segmented" role="group" aria-label="Rasm ko‘rinishi"><button type="button" data-marks="1" aria-pressed="true">Belgilar bilan</button><button type="button" data-marks="" aria-pressed="false">Asl rasm</button></div>`)}
+            <div class="audit-image" id="audit-image"><img src="${endpoint}/photo" alt="Hisobotdagi javon rasmi"><div id="audit-overlay" aria-hidden="true"></div></div>
+          </section>
+          <section class="d2-card">${cardHead("box", "Tanilgan mahsulotlar", `${count(summary.products.length)} xil mahsulot`)}
+            ${summary.products.length ? table(["Mahsulot", "Brend", "Soni", "Ulush"], summary.products.map((product, i) => `<tr>
+                <td><i class="product-dot" style="--dot:${dots[i % dots.length]}"></i><strong>${esc(product.name)}</strong></td><td>${esc(product.brand || "—")}</td>
+                <td>${count(product.facings)}</td><td>${percent(share(product.facings, found))}</td></tr>`).join(""))
+              : empty("Mahsulot tanilmadi", "Katalogga mahsulot qo‘shilgach, ular shu yerda ko‘rinadi.", "box")}</section>
+        </div>
+        <div>
+          ${showReview ? `<form class="d2-card decision" id="decision">${cardHead("check-circle", "Qaror qabul qilish", "Tasdiqlash yoki izoh bilan qaytarish")}
+            <div class="decision-choice" role="group" aria-label="Qaror">
+              <button type="button" data-choice="approved" aria-pressed="true">${icon("check")}Tasdiqlash</button>
+              <button type="button" data-choice="returned" aria-pressed="false">${icon("refresh")}Qaytarish</button></div>
+            <label class="field"><span>Admin izohi</span><textarea class="input" name="feedback" rows="4" maxlength="1000"></textarea></label>
+            <div class="chip-row" aria-label="Tayyor izohlar">${["Rasm xira", "Zona noto‘g‘ri", "Narx yorlig‘i yo‘q", "Javon to‘liq emas"].map(text =>
+              `<button type="button" class="chip" data-reason="${text}">${text}</button>`).join("")}</div>
+            <div class="err" id="decision-error" role="alert"></div>
+            <button class="btn primary" type="submit">${icon("upload")}Qarorni yuborish</button></form>` : ""}
+          ${report.note || report.feedback ? `<section class="d2-card">${cardHead("info", "Izohlar")}
+            ${report.note ? `<p class="review-note"><b>Agent izohi</b>${esc(report.note)}</p>` : ""}
+            ${report.feedback ? `<p class="review-note"><b>Admin izohi</b>${esc(report.feedback)}</p>` : ""}</section>` : ""}
+          ${report.events.length ? `<section class="d2-card">${cardHead("clock", "Audit tarixi")}
+            <ol class="timeline">${report.events.map(event => `<li class="${event.status}"><i>${icon(eventIcons[event.status] || "report")}</i>
+              <div><b>${eventNames[event.status] || statusNames[event.status]}</b>${esc(event.username)} · ${esc(rastaDate(event.created))}
+              ${event.note ? `<p>${esc(event.note)}</p>` : ""}</div></li>`).join("")}</ol></section>` : ""}
+        </div>
       </div></div>`;
     const [width, height] = result.size;
     const box = (coords, kind) => {
@@ -559,14 +588,32 @@ export default function mountPage() {
     };
     $("audit-overlay").innerHTML = result.detections.map(item => box(item.b, item.s ? "known" : "unknown")).join("")
       + result.gaps.map(item => box(item, "gap")).join("");
-    $("marked").onchange = event => { $("audit-overlay").hidden = !event.target.checked; };
+    body.querySelectorAll("[data-marks]").forEach(control => control.onclick = () => {
+      $("audit-overlay").hidden = !control.dataset.marks;
+      body.querySelectorAll("[data-marks]").forEach(item => item.setAttribute("aria-pressed", String(item === control)));
+    });
     if (showReview) {
-      for (const [buttonId,status,title] of [["approve","approved","Hisobotni tasdiqlash"],["return","returned","Hisobotni qaytarish"]]) {
-        $(buttonId).onclick = () => openEditor(title, noteField("Admin izohi", "feedback", status === "returned"), async values => {
-          await rastaJson(endpoint + "/review", "POST", {status, feedback: values.feedback});
+      const form = $("decision"), note = form.elements.feedback;
+      let choice = "approved";
+      form.querySelectorAll("[data-choice]").forEach(control => control.onclick = () => {
+        choice = control.dataset.choice;
+        form.querySelectorAll("[data-choice]").forEach(item => item.setAttribute("aria-pressed", String(item === control)));
+      });
+      form.querySelectorAll("[data-reason]").forEach(control => control.onclick = () => {
+        note.value = (note.value.trim() ? note.value.trim() + ". " : "") + control.dataset.reason;
+        note.focus();
+      });
+      form.onsubmit = async event => {
+        event.preventDefault();
+        const send = event.submitter;
+        $("decision-error").textContent = "";
+        if (choice === "returned" && !note.value.trim()) { $("decision-error").textContent = "Qaytarish uchun izoh yozing."; note.focus(); return; }
+        send.disabled = true;
+        try {
+          await rastaJson(endpoint + "/review", "POST", {status: choice, feedback: note.value});
           await render(() => reportDetails(id));
-        });
-      }
+        } catch (error) { $("decision-error").textContent = error.message; send.disabled = false; }
+      };
     }
     if (canSend) $("resubmit").onclick = async () => {
       try {
@@ -640,12 +687,26 @@ export default function mountPage() {
     heading("Xodimlar", `${session.user.organization} jamoasining foydalanuvchi hisoblari.`,
       link("/field", "Do‘kon biriktirish", false, "visit") + button("add-member", "Agent yaratish"));
     await memberList("/api/members", "Jamoa hisoblari", "Agent", () => render(members), "operator");
+    const yes = `<td>${icon("check-circle")}</td>`, no = `<td class="no">${icon("x")}</td>`;
+    body.insertAdjacentHTML("beforeend", `<section class="d2-card" style="margin-top:20px">${cardHead("check-circle", "Rollar va ruxsatlar", "Kim nimani ko‘ra va o‘zgartira oladi")}
+      <div class="work-table-wrap"><table class="work-table rights"><thead><tr><th scope="col">Imkoniyat</th><th scope="col">Super admin</th><th scope="col">Korxona admini</th><th scope="col">Agent</th></tr></thead>
+      <tbody>${[["Korxonalarni boshqarish", 1, 0, 0], ["Katalog va mahsulotlar", 1, 1, 0], ["Do‘kon va agent biriktirish", 0, 1, 0],
+        ["Auditni tasdiqlash / qaytarish", 0, 1, 0], ["Fotoaudit yuborish", 0, 1, 1], ["Tashrif va tovar topshirish", 0, 0, 1]]
+        .map(([name, ...cells]) => `<tr><td>${name}</td>${cells.map(cell => cell ? yes : no).join("")}</tr>`).join("")}</tbody></table></div></section>`);
   }
   async function memberList(endpoint, title, label, refresh, editableRole, target = body) {
     const { users } = await rastaJson(endpoint);
-    target.innerHTML = `<section class="card work-section"><div class="panel-heading"><h2>${title}</h2></div>${users.length
-      ? table(["Login","Rol","Holat",""], users.map(user => `<tr><td><strong>${esc(user.username)}</strong></td>
-        <td>${rastaRole(user.role)}</td><td>${tag(user.active ? "Faol" : "To‘xtatilgan", user.active ? "approved" : "returned")}</td>
+    const active = users.filter(user => user.active).length, agents = users.filter(user => user.role === "operator").length;
+    const summary = target === body ? `<div class="work-metrics">
+      ${metric("Jami xodimlar", count(users.length), "users", "blue", `${count(active)} ta faol`)}
+      ${metric("Agentlar", count(agents), "route", "green")}
+      ${metric("Adminlar", count(users.length - agents), "check-circle", "violet")}
+      ${metric("To‘xtatilgan", count(users.length - active), "clock", "amber")}</div>` : "";
+    target.innerHTML = `${summary}<section class="card work-section"><div class="panel-heading"><h2>${title}</h2></div>${users.length
+      ? table(["Foydalanuvchi","Rol","Holat",""], users.map(user => `<tr><td><div class="member-cell"><b aria-hidden="true">${esc(user.username.slice(0, 1).toUpperCase())}</b>
+        <strong>${esc(user.username)}</strong></div></td>
+        <td><span class="role-tag${user.role === "operator" ? "" : " admin"}">${icon(user.role === "operator" ? "user" : "check-circle")}${rastaRole(user.role)}</span></td>
+        <td>${tag(user.active ? "Faol" : "To‘xtatilgan", user.active ? "approved" : "returned")}</td>
         <td>${user.role === editableRole ? `<button class="btn" data-member="${user.id}">Tahrirlash</button>` : ""}</td></tr>`).join(""))
       : empty("Hisoblar hali yo‘q", "Yangi hisob yaratish uchun yuqoridagi tugmani bosing.", "users")}</section>`;
     $("add-member").onclick = () => openEditor(`${label} yaratish`, usernameField + passwordField(), async values => {
@@ -701,14 +762,31 @@ export default function mountPage() {
       }, store);
       return;
     }
-    heading("Do‘konlar", "Tashrif, fotoaudit va tovar topshirish natijalari.", periodLabel + button("add-store", "Do‘kon qo‘shish"));
+    heading("Do‘konlar", "Tashrif, fotoaudit va tovar topshirish natijalari — do‘kon kesimida.", periodLabel + button("add-store", "Do‘kon qo‘shish"));
     bindPeriod(days, stores);
-    body.innerHTML = rows.length ? `<div class="store-grid">${rows.map(store => `<a class="card store-stat-card" href="/stores?id=${store.id}&days=${days}">
-      <span class="metric-icon">${icon("store")}</span><div><h2>${esc(store.name)}</h2><small>${esc(store.address || "Manzil kiritilmagan")}</small></div>
-      ${icon("arrow-right")}<div class="store-stat-values"><span><strong>${count(store.visits)}</strong>Tashrif</span>
-      <span><strong>${count(store.audits)}</strong>Audit</span><span><strong>${count(store.units)}</strong>Tovar (dona)</span></div>
-      <small>${count(store.agents)} ta faol agent</small></a>`).join("")}</div>`
+    const state = store => !store.agents ? ["", "Agent yo‘q"] : !store.audits ? ["returned", "Auditsiz"]
+      : store.gaps ? ["submitted", `Bo‘sh joy ${count(store.gaps)}`] : ["approved", "Faol"];
+    const groups = [["all", "Barchasi", () => true], ["silent", "Auditsiz", store => !store.audits],
+      ["gaps", "Bo‘sh joy bor", store => store.gaps > 0], ["free", "Agent yo‘q", store => !store.agents]];
+    const card = store => {
+      const rate = share(store.recognized, store.products);
+      const tone = rate == null ? "var(--faint)" : rate >= 75 ? "var(--green)" : rate >= 50 ? "var(--amber)" : "var(--danger)";
+      const [kind, label] = state(store);
+      return `<a class="card store-v2" href="/stores?id=${store.id}&days=${days}" data-groups="${groups.filter(group => group[2](store)).map(group => group[0]).join(" ")}">
+        <header><span class="d2-tile">${icon("store")}</span><div><h2>${esc(store.name)}</h2><small>${esc(store.address || "Manzil kiritilmagan")}</small></div></header>
+        <div class="store-v2-stats"><span><strong>${count(store.visits)}</strong>Tashrif</span><span><strong>${count(store.audits)}</strong>Audit</span>
+          <span><strong>${count(store.units)}</strong>Tovar</span></div>
+        <div class="store-v2-share" style="--tone:${tone};--value:${rate ?? 0}%"><div><span>Tanish ulushi</span><b>${percent(rate)}</b></div><i></i></div>
+        <footer><span>${count(store.agents)} ta agent${store.last_visit ? ` · ${esc(rastaDate(store.last_visit))}` : ""}</span>${tag(label, kind)}</footer></a>`;
+    };
+    body.innerHTML = rows.length ? `<div class="chip-row" role="group" aria-label="Do‘konlarni saralash">${groups.map(([key, label, test], i) =>
+        `<button type="button" class="chip" data-group="${key}" aria-pressed="${!i}">${label}<small>${count(rows.filter(test).length)}</small></button>`).join("")}</div>
+      <div class="store-grid">${rows.map(card).join("")}</div>`
       : `<section class="card work-section">${empty("Do‘konlar hali yo‘q", "Jamoa audit yuborishi uchun birinchi do‘konni qo‘shing.", "store")}</section>`;
+    body.querySelectorAll("[data-group]").forEach(control => control.onclick = () => {
+      body.querySelectorAll("[data-group]").forEach(item => item.setAttribute("aria-pressed", String(item === control)));
+      body.querySelectorAll(".store-v2").forEach(item => { item.hidden = !item.dataset.groups.split(" ").includes(control.dataset.group); });
+    });
     $("add-store").onclick = () => openEditor("Yangi do‘kon", fields, async values => {
       await rastaJson("/api/stores", "POST", values);
       await render(() => stores(days));

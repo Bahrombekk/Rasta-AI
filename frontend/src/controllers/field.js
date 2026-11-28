@@ -150,16 +150,45 @@ export default function mountPage() {
   }
 
   function adminHome() {
-    heading("Agent tashriflari", "Do‘kon biriktiring, topshiriq bering va tashriflarni kuzating.",
-      fieldButton("new-task", "Topshiriq berish", "plus", true));
-    body.innerHTML = `<div class="field-home">
-      ${panel("Agentlar va do‘konlar", snapshot.agents.length ? `<div class="field-list">${snapshot.agents.map(agent => `<article class="field-row">
-        <span class="metric-icon">${icon("user")}</span><span class="field-row-text"><strong>${esc(agent.username)}</strong>
-        <small>${count(agent.stores)} do‘kon${agent.active ? "" : " · To‘xtatilgan"}</small></span>
-        <button class="btn" type="button" data-assign="${agent.id}">Do‘kon biriktirish</button></article>`).join("")}</div>`
-        : empty("Agentlar yo‘q", "Xodimlar sahifasida agent hisobini yarating.", "users"), link("/members", "Xodimlar", "arrow-right"))}
-      ${panel("So‘nggi topshiriqlar", taskRows(snapshot.tasks))}
-      ${panel("So‘nggi tashriflar", visitRows(snapshot.visits))}</div>`;
+    heading("Tashriflar", "Savdo agentlari, tashriflar va topshiriqlar.",
+      link("/members", "Xodimlar", "users") + fieldButton("new-task", "Topshiriq berish", "plus", true));
+    const today = new Date(Date.now() + 5 * 3600 * 1000).toISOString().slice(0, 10);       // Toshkent sanasi
+    const late = task => task.status === "pending" && task.due && task.due < today;
+    const date = day => day.split("-").reverse().slice(0, 2).join(".");
+    const kinds = {audit: ["blue", "camera"], delivery: ["amber", "box"], other: ["teal", "tag"]};
+    const who = name => `<span class="kb-who"><b aria-hidden="true">${esc(name.slice(0, 1).toUpperCase())}</b>${esc(name)}</span>`;
+    const taskCard = task => `<article class="kb-card${late(task) ? " late" : ""}">
+      <span class="kb-kind ${kinds[task.kind][0]}">${icon(kinds[task.kind][1])}${labels[task.kind]}</span>
+      <strong>${esc(task.title)}</strong><small>${esc(task.store)}</small>
+      <footer>${who(task.agent)}${task.status !== "pending" ? status(statuses[task.status], task.status === "done" ? "approved" : "returned")
+        : task.due ? `<span class="kb-due${late(task) ? " late" : ""}">${icon("clock")}${date(task.due)}</span>` : ""}</footer>
+      ${task.status === "pending" ? `<button class="btn" type="button" data-cancel="${task.id}">Bekor qilish</button>` : ""}</article>`;
+    const visitCard = visit => `<a class="kb-card" href="/field?id=${visit.id}">
+      <span class="kb-kind violet">${icon("visit")}Tashrif</span><strong>${esc(visit.store)}</strong>
+      <small>${count(visit.audits)} audit · ${count(visit.units)} dona</small>
+      <footer>${who(visit.agent)}<span class="kb-due">${icon("clock")}${esc(rastaDate(visit.started).slice(0, 5) + rastaDate(visit.started).slice(11))}</span></footer></a>`;
+    const pending = snapshot.tasks.filter(task => task.status === "pending"), closed = snapshot.tasks.filter(task => task.status !== "pending");
+    const ongoing = snapshot.visits.filter(visit => !visit.finished), finished = snapshot.visits.filter(visit => visit.finished);
+    const column = (title, tone, cards, hint) => `<section class="kb-column ${tone}"><h2>${title}<small>${count(cards.length)}</small></h2>
+      ${cards.length ? cards.join("") : `<p class="kb-empty">${hint}</p>`}</section>`;
+    const stat = (tone, glyph, label, value) => `<div><span class="d2-tile ${tone}">${icon(glyph)}</span><span>${label}<strong>${count(value)}</strong></span></div>`;
+    body.innerHTML = `<div class="kb-stats">
+        ${stat("blue", "calendar", "Rejalashtirilgan", pending.length)}${stat("violet", "route", "Jarayonda", ongoing.length)}
+        ${stat("green", "check-circle", "Bajarilgan topshiriqlar", closed.filter(task => task.status === "done").length)}
+        ${stat("red", "clock", "Muddati o‘tgan", pending.filter(late).length)}
+        ${stat("amber", "box", "Topshirilgan tovar", snapshot.visits.reduce((sum, visit) => sum + (visit.units || 0), 0))}</div>
+      <div class="kb-board">
+        <section class="kb-column team"><h2>Jamoa<small>${count(snapshot.agents.length)}</small></h2>
+          ${snapshot.agents.length ? snapshot.agents.map(agent => `<article class="kb-card">
+            <footer>${who(agent.username)}${status(agent.active ? "Faol" : "To‘xtatilgan", agent.active ? "approved" : "returned")}</footer>
+            <small>${count(agent.stores)} ta do‘kon biriktirilgan</small>
+            <button class="btn" type="button" data-assign="${agent.id}">Do‘kon biriktirish</button></article>`).join("")
+            : `<p class="kb-empty">Xodimlar sahifasida agent hisobini yarating.</p>`}</section>
+        ${column("Rejalashtirilgan", "blue", pending.map(taskCard), "Kutilayotgan topshiriq yo‘q.")}
+        ${column("Jarayonda", "violet", ongoing.map(visitCard), "Hozir ochiq tashrif yo‘q.")}
+        ${column("Bajarilgan", "amber", closed.map(taskCard), "Yopilgan topshiriqlar shu yerda.")}
+        ${column("Yakunlangan tashriflar", "green", finished.map(visitCard), "Yakunlangan tashriflar shu yerda.")}
+      </div>`;
     $("new-task").onclick = createTask;
     body.querySelectorAll("[data-assign]").forEach(button => button.onclick = () =>
       assign(snapshot.agents.find(agent => agent.id === Number(button.dataset.assign))).catch(e => error(e.message)));

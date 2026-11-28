@@ -125,27 +125,7 @@ body.landing-page { background: #070D0B; }
              box-shadow: var(--l-shadow); cursor: ew-resize; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .l-compare-layer { position: absolute; inset: 0; padding: 3.6% 5.6%; }
 .l-compare-layer.after { clip-path: inset(0 0 0 var(--pos)); background: #131F19; }
-.l-shelf { display: grid; grid-auto-rows: 1fr; height: 100%; padding: 0 1.2%; border: 5px solid #3A4B43;
-           border-bottom-width: 7px; border-radius: 8px; background: #1F2D27; }
-.l-shelf-row { display: grid; grid-template-columns: repeat(var(--slots), 1fr); align-items: end; column-gap: calc(22% / var(--slots)); padding: 0 .6%; border-bottom: 4px solid #55665E; }
-.l-shelf-row:last-child { border-bottom: 0; }
-.l-p { position: relative; display: block; height: 74%; border-radius: 4px; }
-.l-p.o { background: #F0902B; --frame: var(--l-signal); }
-.l-p.y { background: #F4CC3A; --frame: var(--l-blue); }
-.l-p.r { background: #D84B44; --frame: var(--l-violet); }
-.l-p.g { background: #4DB848; --frame: var(--l-amber); }
-.l-p.b { background: #3B7BE2; --frame: var(--l-teal); }
-.l-p.box::before { content: ""; position: absolute; inset: 36% 16% auto; height: 26%; border-radius: 2px; opacity: .9;
-                   background: linear-gradient(#fff 0 36%, transparent 36% 64%, #fff 64%); }
-.l-p.bottle { height: 68%; margin-inline: 12%; border-radius: 42% 42% 14% 14% / 16% 16% 7% 7%; }
-.l-p.bottle::after { content: ""; position: absolute; inset: -11% 30% auto; height: 13%; border-radius: 2px 2px 0 0;
-                     background: #E6EEE9; }
-.l-p.bottle::before { content: ""; position: absolute; inset: 44% 14% auto; height: 24%; border-radius: 2px; opacity: .9;
-                      background: linear-gradient(#fff 0 36%, transparent 36% 64%, #fff 64%); }
-.l-shelf.marked .l-p:not(.gap) { outline: 2px solid var(--frame); outline-offset: 2px; }
-.l-shelf.marked .l-p.gap { border: 1.5px dashed var(--l-red); background: rgba(248, 113, 113, .16); }
-.l-p.gap em { position: absolute; left: 50%; top: 10%; translate: -50%; padding: 2px 7px; border-radius: var(--l-r-pill);
-              background: var(--l-red); color: #2B0A0C; font-size: 10px; font-weight: 700; font-style: normal; line-height: 1.4; white-space: nowrap; }
+/* Javon sxemasining asosiy uslublari v2.css da (kirish sahifasi ham ishlatadi). */
 .l-compare-tag { position: absolute; top: 20px; z-index: 3; display: grid; gap: 2px; padding: 10px 16px; pointer-events: none;
                  border: 1px solid var(--l-border-2); border-radius: 14px; background: rgba(10, 17, 14, .86);
                  backdrop-filter: blur(8px); font-size: 12px; color: var(--l-muted); }
