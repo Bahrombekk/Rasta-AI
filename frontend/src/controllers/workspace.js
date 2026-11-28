@@ -421,29 +421,115 @@ export default function mountPage() {
         </li>`).join("")}</ol>`
         : empty("Amallar hali yo‘q", "Korxona va admin hisobidagi o‘zgarishlar shu yerda ko‘rinadi.", "report")}</section>`;
   }
+  // Korxonaning holati: [teg rangi, nomi, saralash kaliti]
+  const orgState = org => !org.active ? ["returned", "To‘xtatilgan", "off"] : !org.audits ? ["", "Auditsiz", "silent"]
+    : org.stale || (org.products && share(org.recognized, org.products) < 60) ? ["submitted", "E’tibor kerak", "watch"] : ["approved", "Faol", "ok"];
+  const orgCell = org => `<div class="member-cell"><b aria-hidden="true">${esc(org.name.slice(0, 1).toUpperCase())}</b>
+    <span><strong>${esc(org.name)}</strong><small>${count(org.members)} xodim · ${count(org.stores)} do‘kon</small></span></div>`;
+
   async function platform(days = requestedDays()) {
-    heading("Platforma statistikasi", "Korxonalar va auditlar faolligi", periodLabel + link("/organizations?create=1", "Korxona yaratish", true, "plus"));
+    heading("Platforma statistikasi", "Barcha korxonalar, auditlar va tizim holati — bitta ko‘rinishda.",
+      periodLabel + link("/site", "Landing sahifa", false, "image") + link("/organizations?create=1", "Korxona yaratish", true, "plus"));
     bindPeriod(days, platform);
-    const stats = await rastaJson(`/api/platform/overview?days=${days}`);
+    const [stats, system] = await Promise.all([rastaJson(`/api/platform/overview?days=${days}`), rastaJson("/api/health").catch(() => null)]);
     if ($("days").value !== days) return;
-    body.innerHTML = `<div class="work-metrics">
-      ${metric("Korxonalar", count(stats.organizations.total), "building", "green", `${count(stats.organizations.active)} ta faol`)}
-      ${metric("Korxona hisoblari", count(stats.members.total), "users", "blue", `${count(stats.members.active)} ta faol`)}
-      ${metric("Ro‘yxatdagi do‘konlar", count(stats.stores), "store", "violet")}
-      ${metric("Kelgan auditlar", count(stats.audits.total), "report", "amber", `${count(stats.audits.reporting_orgs)} ta korxonadan · ${days} kun`)}
-      </div>${platformAuditPanels(stats)}
-      <section class="card work-section platform-activity">
-        <div class="panel-heading"><div><h2>Korxonalar faolligi</h2><p>Auditlar soni bo‘yicha eng faol 10 korxona</p></div>
-          ${link("/organizations", "Barcha korxonalar")}</div>
-        ${stats.activity.length ? table(["Korxona","Holat","Audit","Tekshiruvda","So‘nggi yuborilgan",""],
-          stats.activity.map(org => `<tr><td><strong>${esc(org.name)}</strong>
-            <small class="platform-mobile-summary">${count(org.audits)} ta audit · ${count(org.pending)} ta tekshiruvda
-            ${org.active ? "" : " · To‘xtatilgan"}</small></td>
-            <td>${tag(org.active ? "Faol" : "To‘xtatilgan",org.active ? "approved" : "returned")}</td>
-            <td>${count(org.audits)}</td><td>${count(org.pending)}</td><td>${esc(rastaDate(org.last_submission))}</td>
-            <td>${link(`/organizations?id=${org.id}&days=${days}`,"Boshqarish")}</td></tr>`).join(""))
-          : empty("Korxonalardan audit kelmadi", "Tanlangan davrda yuborilgan auditlar shu yerda ko‘rinadi.", "building")}
-      </section>${platformEvents(stats.events)}`;
+    const audit = stats.audits, before = stats.previous, orgs = stats.health, field = stats.field;
+    const recognition = share(audit.recognized, audit.products);
+    const versus = change => change ? `<span title="Oldingi ${days} kunga nisbatan">${change}</span>` : `Oxirgi ${days} kun`;
+    const series = trendBuckets(stats.trend, stats.trend.length > 120 ? "month" : stats.trend.length > 45 ? "week" : "day");
+    const line = pick => spark(series.map(pick));
+    const names = rows => esc(rows.slice(0, 2).map(row => row.name).join(", ")) + (rows.length > 2 ? ` +${rows.length - 2}` : "");
+    const manage = org => `/organizations?id=${org.id}&days=${days}`;
+
+    // Diqqat talab qiladigan holatlar: kechikkan navbat, auditsiz yoki to'xtatilgan korxonalar, past aniqlik, tizim
+    const alerts = [];
+    const late = orgs.filter(org => org.stale).sort((x, y) => y.stale - x.stale);
+    if (late.length) alerts.push(["red", "clock", `${count(audit.stale_queue)} ta audit 24 soatdan ortiq tekshirilmagan`, names(late), manage(late[0])]);
+    const silent = orgs.filter(org => org.active && !org.audits);
+    if (silent.length) alerts.push(["violet", "building", `${count(silent.length)} ta faol korxonadan audit kelmagan`, names(silent), manage(silent[0])]);
+    const weak = orgs.filter(org => org.products && share(org.recognized, org.products) < 60).sort((x, y) => x.recognized / x.products - y.recognized / y.products);
+    if (weak.length) alerts.push(["amber", "scan", `${esc(weak[0].name)}: tanish aniqligi ${share(weak[0].recognized, weak[0].products)}%`,
+      "Katalogni to‘ldirish aniqlikni oshiradi", `/admin?organization=${weak[0].id}`]);
+    const empty_ = orgs.filter(org => org.active && !org.stores);
+    if (empty_.length) alerts.push(["blue", "store", `${count(empty_.length)} ta korxonada do‘kon qo‘shilmagan`, names(empty_), manage(empty_[0])]);
+    const off = orgs.filter(org => !org.active);
+    if (off.length) alerts.push(["", "x", `${count(off.length)} ta korxona to‘xtatilgan`, names(off), manage(off[0])]);
+    if (system?.catalog_stale) alerts.push(["amber", "refresh", "Katalog indeksi eskirgan", "Katalog sahifasida «Qayta o‘rganish»ni bosing", "/admin"]);
+    const item = (tone, glyph, title, note, href) => `<li><a class="d2-item" href="${href}"><span class="d2-tile ${tone}">${icon(glyph)}</span>
+      <span><b>${title}</b><small>${note}</small></span>${icon("chevron")}</a></li>`;
+
+    const busiest = Math.max(1, ...orgs.map(org => org.audits));
+    const groups = [["all", "Barchasi", () => true], ["watch", "E’tibor kerak", org => orgState(org)[2] === "watch"],
+      ["silent", "Auditsiz", org => orgState(org)[2] === "silent"], ["off", "To‘xtatilgan", org => !org.active]];
+    const sys = (ok, label, value) => `<div class="sys-line ${ok ? "ok" : "warn"}"><i></i><span>${label}</span><strong>${value}</strong></div>`;
+    const healthy = system && system.ok && system.loaded && system.database_ready && !system.catalog_stale;
+    const statuses = [["submitted", audit.pending], ["approved", audit.approved], ["returned", audit.returned]];
+    const decided = audit.approved + audit.returned;
+
+    body.innerHTML = `<div class="d2">
+      <div class="d2-kpis">
+        ${kpi("green", "building", "Korxonalar", `${count(stats.organizations.active)}<small> / ${count(stats.organizations.total)}</small>`,
+          stats.growth.organizations ? `+${count(stats.growth.organizations)} ta yangi` : `${count(audit.reporting_orgs)} tasidan audit keldi`)}
+        ${kpi("blue", "report", "Auditlar", count(audit.total), versus(delta(audit.total, before.total)), line(bucket => bucket.count))}
+        ${kpi("amber", "clock", "Navbat", count(audit.open_queue), audit.stale_queue ? `${count(audit.stale_queue)} tasi 24 soatdan ortiq` : "Kechikkan audit yo‘q")}
+        ${kpi("teal", "scan", "Tanish aniqligi", percent(recognition),
+          before.products && recognition != null ? versus(delta(recognition, share(before.recognized, before.products), {points: true})) : `${count(audit.products)} ta mahsulot`,
+          line(bucket => bucket.products ? 100 * bucket.recognized / bucket.products : null))}
+        ${kpi("violet", "users", "Xodimlar", `${count(audit.authors)}<small> / ${count(stats.members.active)}</small>`,
+          stats.growth.members ? `+${count(stats.growth.members)} ta yangi hisob` : "audit yuborganlar")}
+        ${kpi("red", "store", "Do‘konlar", `${count(audit.active_stores)}<small> / ${count(stats.stores)}</small>`, `${count(field.visits)} ta tashrif`)}
+      </div>
+      <div class="d2-row">${comboPanel(stats.trend, audit.total)}
+        <section class="d2-card">${cardHead("check-circle", "Tizim holati", "Xizmatlar va ma’lumotlar bazasi",
+            system ? `<span class="d2-badge${healthy ? " calm" : ""}">${healthy ? "Ishlayapti" : "E’tibor kerak"}</span>` : "", "teal")}
+          ${system ? `<div class="sys-list">
+            ${sys(system.loaded, "Tahlil xizmati", system.loaded ? "Ishlayapti" : "Yuklanmoqda")}
+            ${sys(system.database_ready, "Ma’lumotlar bazasi", system.database_ready ? "Ulangan" : "Javob bermayapti")}
+            ${sys(!system.catalog_stale, "Katalog indeksi", system.catalog_stale ? "Qayta o‘rganish kerak" : "Yangi")}
+            ${sys(system.ocr, "Yozuvni o‘qish", system.ocr ? "Yoqilgan" : "O‘chirilgan")}</div>`
+            : empty("Holat olinmadi", "Tizim holatini hozir o‘qib bo‘lmadi.", "info")}
+          <div class="d2-fill"><div><span>O‘rtacha tekshiruv vaqti</span><strong>${reviewTime(audit.review_seconds)}</strong></div>
+            <div class="d2-fill-note"><span>Tasdiqlash ulushi ${percent(share(audit.approved, decided))}</span><span>${count(audit.gaps)} ta bo‘sh joy topildi</span></div></div>
+        </section></div>
+      <section class="d2-card">${cardHead("building", "Korxonalar holati", `Auditlar, navbat va tanish aniqligi · oxirgi ${days} kun`, more("/organizations", "Barchasi"))}
+          ${orgs.length ? `<div class="chip-row" role="group" aria-label="Korxonalarni saralash">${groups.map(([key, label, test], i) =>
+              `<button type="button" class="v2chip" data-org-filter="${key}" aria-pressed="${!i}">${label}<small>${count(orgs.filter(test).length)}</small></button>`).join("")}</div>
+            ${table(["Korxona", "Auditlar", "Navbat", "Tanish", "So‘nggi audit", "Holat", ""], orgs.map(org => {
+              const [kind, label, key] = orgState(org);
+              return `<tr data-org-state="${key}"><td>${orgCell(org)}</td>
+                <td><div class="org-bar"><i style="--value:${100 * org.audits / busiest}%"></i><b>${count(org.audits)}</b>${delta(org.audits, org.previous_audits)}</div></td>
+                <td>${org.stale ? `<strong class="late">${count(org.pending)}</strong>` : count(org.pending)}</td>
+                <td>${percent(share(org.recognized, org.products))}</td><td>${esc(rastaDate(org.last_submission))}</td><td>${tag(label, kind)}</td>
+                <td><a class="iconbtn" href="${manage(org)}" aria-label="${esc(org.name)} — boshqarish" title="Boshqarish">${icon("chevron")}</a></td></tr>`;
+            }).join(""))}` : empty("Korxonalar hali yo‘q", "Birinchi korxonani yaratish uchun yuqoridagi tugmani bosing.", "building")}
+        </section>
+      <div class="d2-row three">
+        <section class="d2-card">${cardHead("alert", "Diqqat talab qiladi", "Platforma bo‘yicha kechikish va xavflar",
+            alerts.length ? `<span class="d2-badge">${count(alerts.length)} ta</span>` : '<span class="d2-badge calm">Joyida</span>', "amber")}
+          ${alerts.length ? `<ul class="d2-list">${alerts.slice(0, 5).map(alert => item(...alert)).join("")}</ul>`
+            : empty("Hammasi joyida", "Kechikkan navbat, auditsiz yoki to‘xtatilgan korxona yo‘q.", "check")}</section>
+        <section class="d2-card">${cardHead("report", "Audit holati", "Tanlangan davr")}
+          ${audit.total ? `<div class="status-track" aria-hidden="true">${statuses.map(([status, value]) =>
+            `<i class="${status}" style="flex:${value}"${value ? "" : " hidden"}></i>`).join("")}</div>` : ""}
+          ${statuses.map(([status, value]) => `<div class="state-line">${reportTag(status)}<strong>${count(value)}</strong></div>`).join("")}
+          <div class="state-line"><span>Topilgan mahsulotlar</span><strong>${count(audit.products)}</strong></div>
+          <div class="state-line"><span>Tanilgan mahsulotlar</span><strong>${count(audit.recognized)}</strong></div></section>
+        <section class="d2-card">${cardHead("route", "Dala ishlari", "Agentlar tashrifi va topshirishlari", "", "violet")}
+          <div class="d2-stats">
+            <div><span>Tashriflar</span><strong>${count(field.visits)}</strong><span>${count(field.finished)} ta yakunlangan</span></div>
+            <div><span>Topshirilgan tovar</span><strong>${count(field.units)}</strong><span>dona</span></div>
+            <div><span>Jami hisoblar</span><strong>${count(stats.members.total)}</strong><span>${count(stats.members.admins)} admin · ${count(stats.members.operators)} agent</span></div>
+            <div><span>Do‘konlar</span><strong>${count(stats.stores)}</strong><span>${count(audit.active_stores)} tasida audit bo‘lgan</span></div>
+          </div></section>
+      </div>
+      ${platformEvents(stats.events)}</div>`;
+    body.querySelectorAll("[data-org-filter]").forEach(control => control.onclick = () => {
+      body.querySelectorAll("[data-org-filter]").forEach(other => other.setAttribute("aria-pressed", String(other === control)));
+      body.querySelectorAll("[data-org-state]").forEach(row => {
+        const key = control.dataset.orgFilter;
+        row.hidden = key !== "all" && row.dataset.orgState !== key;
+      });
+    });
   }
 
   async function reports() {
@@ -645,12 +731,34 @@ export default function mountPage() {
       ${metric("Faol korxonalar", count(totals.active), "check")}
       ${metric("Hisoblar", count(totals.members), "users","blue")}
       ${metric("Yuborilgan auditlar", count(totals.reports), "report","amber")}</div>
-      <section class="card work-section"><div class="panel-heading"><h2>Korxonalar ro‘yxati</h2></div>${table(
-        ["Korxona","Holat","Hisoblar","Do‘konlar","Auditlar",""], rows.map(row => `<tr><td><strong>${esc(row.name)}</strong></td>
+      <section class="card work-section"><div class="panel-heading"><h2>Korxonalar ro‘yxati</h2>
+          <input class="input org-search" id="org-search" type="search" placeholder="Korxona qidirish" aria-label="Korxona qidirish"></div>
+        <div class="chip-row" role="group" aria-label="Holat bo‘yicha">${[["all", "Barchasi", rows.length], ["active", "Faol", totals.active],
+          ["off", "To‘xtatilgan", rows.length - totals.active]].map(([key, label, total], i) =>
+          `<button type="button" class="v2chip" data-org-list="${key}" aria-pressed="${!i}">${label}<small>${count(total)}</small></button>`).join("")}</div>
+        ${table(["Korxona","Holat","Hisoblar","Do‘konlar","Auditlar",""], rows.map(row => `<tr data-org-row="${row.active ? "active" : "off"}" data-name="${esc(row.name.toLowerCase())}">
+          <td><div class="member-cell"><b aria-hidden="true">${esc(row.name.slice(0, 1).toUpperCase())}</b><strong>${esc(row.name)}</strong></div></td>
           <td>${tag(row.active ? "Faol" : "To‘xtatilgan",row.active ? "approved" : "returned")}</td>
           <td>${count(row.members)}</td><td>${count(row.stores)}</td><td>${count(row.reports)}</td>
           <td><div class="page-actions">${link(`/admin?organization=${row.id}`,"Katalog")}
-            ${link(`/organizations?id=${row.id}`,"Boshqarish")}</div></td></tr>`).join(""))}</section>`;
+            ${link(`/organizations?id=${row.id}`,"Boshqarish")}</div></td></tr>`).join(""))}
+        <p class="work-loading" id="org-none" hidden>Mos korxona topilmadi.</p></section>`;
+    let orgFilter = "all";
+    const applyOrgFilter = () => {
+      const query = $("org-search").value.trim().toLowerCase();
+      let shown = 0;
+      body.querySelectorAll("[data-org-row]").forEach(row => {
+        row.hidden = (orgFilter !== "all" && row.dataset.orgRow !== orgFilter) || !row.dataset.name.includes(query);
+        shown += !row.hidden;
+      });
+      $("org-none").hidden = shown > 0;
+    };
+    $("org-search").oninput = applyOrgFilter;
+    body.querySelectorAll("[data-org-list]").forEach(control => control.onclick = () => {
+      orgFilter = control.dataset.orgList;
+      body.querySelectorAll("[data-org-list]").forEach(other => other.setAttribute("aria-pressed", String(other === control)));
+      applyOrgFilter();
+    });
     $("add-org").onclick = () => openEditor("Korxona va birinchi admin", nameField("Korxona nomi") + usernameField + passwordField(), async values => {
       const org = await rastaJson("/api/organizations", "POST", values);
       location.assign(`/organizations?id=${org.id}`);

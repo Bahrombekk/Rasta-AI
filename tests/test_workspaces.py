@@ -161,6 +161,14 @@ def test_organization_boundaries_and_shelf_review(tmp_path, monkeypatch, workspa
         assert platform["audits"]["products"] == 2
         assert len(platform["trend"]) == 7 and sum(item["count"] for item in platform["trend"]) == 1
         assert [row["id"] for row in platform["activity"]] == [1]
+        assert platform["previous"]["total"] == 0 and platform["audits"]["authors"] == 1
+        assert platform["audits"]["stale_queue"] == 0 and platform["growth"] == {"members": 3, "organizations": 2}
+        assert sum(day["products"] for day in platform["trend"]) == platform["audits"]["products"]
+        health = {row["id"]: row for row in platform["health"]}
+        assert set(health) == {1, org_id} and platform["health"][0]["id"] == 1          # eng faol korxona birinchi
+        assert (health[1]["audits"], health[1]["products"], health[1]["pending"], health[1]["members"]) == (1, 2, 0, 2)
+        assert health[org_id]["audits"] == 0 and health[org_id]["last_submission"] is None
+        assert platform["field"]["visits"] >= 0 and platform["field"]["units"] >= 0
         assert platform["events"][0]["action"] == "organization_created"
         assert platform["events"][0]["actor"] == "root-admin"
         assert INITIAL not in str(platform)
@@ -168,6 +176,7 @@ def test_organization_boundaries_and_shelf_review(tmp_path, monkeypatch, workspa
         assert status["organization"]["name"] == "Another Company"
         assert status["audits"]["total"] == 0 and status["members"]["admins"] == 1
         assert status["audits"]["review_seconds"] is None
+        assert status["health"] == [] and status["growth"] == {"members": 1} and status["previous"]["total"] == 0
         assert admin.get("/api/platform/overview").status_code == 403
         assert operator.get(f"/api/organizations/{org_id}/overview").status_code == 403
         assert root.get("/api/organizations/999999/overview").status_code == 404

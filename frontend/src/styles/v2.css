@@ -796,3 +796,26 @@ a.kb-card:hover { border-color: var(--accent); }
 .site-fields .site-wide { grid-column: 1 / -1; }
 .site-fields textarea { resize: vertical; line-height: 1.5; }
 @media (max-width: 700px) { .site-fields { grid-template-columns: minmax(0, 1fr); padding: 14px; } }
+
+/* ---------- Platforma paneli (super admin) ---------- */
+.member-cell > span { display: grid; min-width: 0; }
+.member-cell small { font-size: 12px; color: var(--muted); }
+.org-bar { display: grid; grid-template-columns: minmax(40px, 140px) auto auto; align-items: center; justify-content: start; gap: 8px; }
+.org-bar > i { height: 6px; border-radius: 999px; background: linear-gradient(to right, var(--blue) var(--value), var(--surface-3) 0); }
+.org-bar > b { font-variant-numeric: tabular-nums; }
+.org-bar .delta { padding: 0; border: 0; background: none; font-size: 11px; }
+.org-bar .delta.good { color: var(--green); }
+.org-bar .delta.bad { color: var(--danger); }
+.work-table strong.late { color: var(--danger); }
+.sys-list { display: grid; }
+.sys-line { display: flex; align-items: center; gap: 10px; padding: 11px 0; font-size: 14px; }
+.sys-line + .sys-line { border-top: 1px solid var(--border); }
+.sys-line > i { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 4px var(--green-soft); }
+.sys-line.warn > i { background: var(--amber); box-shadow: 0 0 0 4px var(--amber-soft); }
+.sys-line > span { flex: 1; }
+.sys-line > strong { font-size: 13px; font-weight: 600; color: var(--muted); }
+.sys-line.warn > strong { color: var(--amber); }
+.d2 .platform-events { margin: 0; border-radius: 20px; }
+.d2 .status-track { margin: 0; }
+.org-search { width: min(280px, 100%); }
+.work-section > .chip-row { margin-top: 14px; }

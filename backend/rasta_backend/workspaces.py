@@ -448,6 +448,8 @@ class Workspaces:
 
     def platform_overview(self, days, org_id=None):
         start, bounds = period(days)
+        earlier = (bounds[0] - days * 86400, bounds[0])            # shu uzunlikdagi oldingi davr
+        stale = int(time.time()) - 86400                           # 24 soatdan ortiq kutayotgan auditlar chegarasi
         org_where = " WHERE o.id=?" if org_id is not None else ""
         org_params = (org_id,) if org_id is not None else ()
         report_where = " AND r.org_id=?" if org_id is not None else ""
@@ -473,8 +475,9 @@ class Workspaces:
             stores = db.execute(f"""
                 SELECT COUNT(*) AS total FROM stores s JOIN organizations o ON o.id=s.org_id{org_where}
             """, org_params).fetchone()["total"]
-            audits = dict(db.execute(f"""
+            aggregate = f"""
                 SELECT COUNT(*) AS total, COUNT(DISTINCT r.org_id) AS reporting_orgs,
+                    COUNT(DISTINCT r.author_id) AS authors, COUNT(DISTINCT r.store_id) AS active_stores,
                     COUNT(CASE WHEN r.status='submitted' THEN 1 END) AS pending,
                     COUNT(CASE WHEN r.status='approved' THEN 1 END) AS approved,
                     COUNT(CASE WHEN r.status='returned' THEN 1 END) AS returned,
@@ -482,16 +485,57 @@ class Workspaces:
                     COALESCE(SUM(r.gaps),0) AS gaps,
                     AVG(CASE WHEN r.reviewed>=r.submitted THEN CAST(r.reviewed-r.submitted AS DOUBLE PRECISION) END) AS review_seconds
                 FROM reports r WHERE r.submitted>=? AND r.submitted<?{report_where}
-            """, (*bounds, *org_params)).fetchone())
+            """
+            audits = dict(db.execute(aggregate, (*bounds, *org_params)).fetchone())
+            previous = dict(db.execute(aggregate, (*earlier, *org_params)).fetchone())
             latest = dict(db.execute(f"""
                 SELECT MAX(r.submitted) AS last_submission,
-                    COUNT(CASE WHEN r.status='submitted' THEN 1 END) AS open_queue
+                    COUNT(CASE WHEN r.status='submitted' THEN 1 END) AS open_queue,
+                    COUNT(CASE WHEN r.status='submitted' AND r.submitted<? THEN 1 END) AS stale_queue
                 FROM reports r WHERE r.submitted IS NOT NULL{report_where}
-            """, org_params).fetchone())
-            trend = {str(row["day"]): row["count"] for row in db.execute(f"""
-                SELECT {db.submission_day} AS day, COUNT(*) AS count
+            """, (stale, *org_params)).fetchone())
+            daily = {str(row["day"]): dict(row) for row in db.execute(f"""
+                SELECT {db.submission_day} AS day, COUNT(*) AS count, SUM(r.gaps) AS gaps,
+                    SUM(r.products) AS products, SUM(r.recognized) AS recognized
                 FROM reports r WHERE r.submitted>=? AND r.submitted<?{report_where} GROUP BY day
             """, (*bounds, *org_params))}
+            visit_where = " AND v.org_id=?" if org_id is not None else ""
+            field = dict(db.execute(f"""
+                SELECT COUNT(*) AS visits, COUNT(v.finished) AS finished FROM field_visits v
+                WHERE v.started>=? AND v.started<?{visit_where}
+            """, (*bounds, *org_params)).fetchone())
+            field["units"] = db.execute(f"""
+                SELECT COALESCE(SUM(d.quantity),0) AS units FROM field_deliveries d JOIN field_visits v ON v.id=d.visit_id
+                WHERE d.created>=? AND d.created<?{visit_where}
+            """, (*bounds, *org_params)).fetchone()["units"]
+            growth = {"members": db.execute(f"""
+                SELECT COUNT(*) AS total FROM members m JOIN users u ON u.id=m.user_id JOIN organizations o ON o.id=m.org_id
+                WHERE u.created>=? AND u.created<?{" AND o.id=?" if org_id is not None else ""}
+            """, (*bounds, *org_params)).fetchone()["total"]}
+            # Korxonalar holati: davrdagi auditlar, oldingi davr, hozirgi navbat (24 soatdan eskisi alohida) va so'nggi audit
+            health = []
+            if organization is None:
+                growth["organizations"] = db.execute(
+                    "SELECT COUNT(*) AS total FROM organizations o WHERE o.created>=? AND o.created<?", bounds).fetchone()["total"]
+                health = [dict(row) for row in db.execute("""
+                    SELECT o.id,o.name,o.active,
+                        (SELECT COUNT(*) FROM members m WHERE m.org_id=o.id) AS members,
+                        (SELECT COUNT(*) FROM stores s WHERE s.org_id=o.id) AS stores,
+                        COALESCE(a.audits,0) AS audits, COALESCE(a.products,0) AS products,
+                        COALESCE(a.recognized,0) AS recognized, COALESCE(a.gaps,0) AS gaps,
+                        COALESCE(p.audits,0) AS previous_audits,
+                        COALESCE(q.pending,0) AS pending, COALESCE(q.stale,0) AS stale, q.last_submission
+                    FROM organizations o
+                    LEFT JOIN (SELECT org_id,COUNT(*) AS audits,SUM(products) AS products,SUM(recognized) AS recognized,
+                            SUM(gaps) AS gaps FROM reports WHERE submitted>=? AND submitted<? GROUP BY org_id) a ON a.org_id=o.id
+                    LEFT JOIN (SELECT org_id,COUNT(*) AS audits FROM reports
+                            WHERE submitted>=? AND submitted<? GROUP BY org_id) p ON p.org_id=o.id
+                    LEFT JOIN (SELECT org_id,COUNT(CASE WHEN status='submitted' THEN 1 END) AS pending,
+                            COUNT(CASE WHEN status='submitted' AND submitted<? THEN 1 END) AS stale,
+                            MAX(submitted) AS last_submission
+                            FROM reports WHERE submitted IS NOT NULL GROUP BY org_id) q ON q.org_id=o.id
+                    ORDER BY COALESCE(a.audits,0) DESC, o.name, o.id LIMIT 100
+                """, (*bounds, *earlier, stale))]
             activity = [] if organization else [dict(row) for row in db.execute("""
                 SELECT o.id,o.name,o.active,COUNT(*) AS audits,
                     COUNT(CASE WHEN r.status='submitted' THEN 1 END) AS pending,
@@ -505,6 +549,9 @@ class Workspaces:
                 FROM platform_events e JOIN organizations o ON o.id=e.org_id
                 JOIN users u ON u.id=e.actor_id{org_where} ORDER BY e.id DESC LIMIT 12
             """, org_params)]
+        counts = {day: row["count"] for day, row in daily.items()}
+        trend = [{**item, **{key: int(daily.get(item["day"], {}).get(key) or 0) for key in ("gaps", "products", "recognized")}}
+                 for item in daily_counts(start, days, counts)]
         return {"organization": organization, "organizations": organizations, "members": members,
-                "stores": stores, "audits": {**audits, **latest}, "activity": activity, "events": events,
-                "trend": daily_counts(start, days, trend)}
+                "stores": stores, "audits": {**audits, **latest}, "previous": previous, "field": field,
+                "growth": growth, "health": health, "activity": activity, "events": events, "trend": trend}
