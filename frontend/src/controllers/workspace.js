@@ -468,7 +468,7 @@ export default function mountPage() {
     const tab = (status, label) => {
       const next = new URLSearchParams(filters);
       if (status) next.set("status", status); else next.delete("status");
-      return `<a class="chip" href="${reportsUrl(next)}"${status === current ? ' aria-current="true"' : ""}>${label}${status === current ? `<small>${count(data.total)}</small>` : ""}</a>`;
+      return `<a class="v2chip" href="${reportsUrl(next)}"${status === current ? ' aria-current="true"' : ""}>${label}${status === current ? `<small>${count(data.total)}</small>` : ""}</a>`;
     };
     body.innerHTML = `<nav class="chip-row" aria-label="Holat bo‘yicha">${tab("", "Barchasi")}${tab("submitted", "Tekshiruvda")}
         ${tab("approved", "Tasdiqlangan")}${tab("returned", "Qaytarilgan")}${tab("draft", "Qoralama")}</nav>
@@ -569,7 +569,7 @@ export default function mountPage() {
               <button type="button" data-choice="returned" aria-pressed="false">${icon("refresh")}Qaytarish</button></div>
             <label class="field"><span>Admin izohi</span><textarea class="input" name="feedback" rows="4" maxlength="1000"></textarea></label>
             <div class="chip-row" aria-label="Tayyor izohlar">${["Rasm xira", "Zona noto‘g‘ri", "Narx yorlig‘i yo‘q", "Javon to‘liq emas"].map(text =>
-              `<button type="button" class="chip" data-reason="${text}">${text}</button>`).join("")}</div>
+              `<button type="button" class="v2chip" data-reason="${text}">${text}</button>`).join("")}</div>
             <div class="err" id="decision-error" role="alert"></div>
             <button class="btn primary" type="submit">${icon("upload")}Qarorni yuborish</button></form>` : ""}
           ${report.note || report.feedback ? `<section class="d2-card">${cardHead("info", "Izohlar")}
@@ -780,7 +780,7 @@ export default function mountPage() {
         <footer><span>${count(store.agents)} ta agent${store.last_visit ? ` · ${esc(rastaDate(store.last_visit))}` : ""}</span>${tag(label, kind)}</footer></a>`;
     };
     body.innerHTML = rows.length ? `<div class="chip-row" role="group" aria-label="Do‘konlarni saralash">${groups.map(([key, label, test], i) =>
-        `<button type="button" class="chip" data-group="${key}" aria-pressed="${!i}">${label}<small>${count(rows.filter(test).length)}</small></button>`).join("")}</div>
+        `<button type="button" class="v2chip" data-group="${key}" aria-pressed="${!i}">${label}<small>${count(rows.filter(test).length)}</small></button>`).join("")}</div>
       <div class="store-grid">${rows.map(card).join("")}</div>`
       : `<section class="card work-section">${empty("Do‘konlar hali yo‘q", "Jamoa audit yuborishi uchun birinchi do‘konni qo‘shing.", "store")}</section>`;
     body.querySelectorAll("[data-group]").forEach(control => control.onclick = () => {

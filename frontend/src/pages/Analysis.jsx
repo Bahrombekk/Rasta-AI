@@ -45,11 +45,9 @@ export default function Analysis() {
         <div className="work" id="work" hidden>
           <section className="card result-bar" id="resultBar" hidden>
             <div className="result-head">
+              <span className="d2-tile"><Icon name="scan" /></span>
               <div><h2>Tahlil natijasi</h2><p id="resultMeta"></p></div>
-              <div className="result-head-actions">
-                <button className="btn ghost" id="again" type="button"><Icon name="refresh" />Qayta tahlil</button>
-                <button className="btn primary" id="sendJump" type="button" hidden><Icon name="report" />Auditni yuborish</button>
-              </div>
+              <span className="d2-badge calm">Tayyor</span>
             </div>
             <div className="kpis" id="kpis"></div>
           </section>
@@ -167,6 +165,10 @@ export default function Analysis() {
               <div className="result-actions">
                 <button className="btn" id="exportJson"><Icon name="download" />JSON yuklash</button>
                 <button className="btn" id="exportImage"><Icon name="image" />Rasmni saqlash</button>
+              </div>
+              <div className="result-head-actions result-cta">
+                <button className="btn" id="again" type="button"><Icon name="refresh" />Qayta tahlil</button>
+                <button className="btn primary" id="sendJump" type="button" hidden><Icon name="upload" />Auditni yuborish</button>
               </div>
             </div>
           </aside>

@@ -40,12 +40,26 @@ export default function mountPage() {
       const values = [...new Set(all.map(product => product[key]).filter(Boolean))].sort((a, b) => a.localeCompare(b, "uz"));
       options(key, values);
       $(key === "brand" ? "brands" : "categories").replaceChildren(...values.map(value => new Option(value)));
-      if (key === "category") $("category-count").textContent = values.length;
+      $(key + "-count").textContent = key === "brand" ? values.length : `${values.length} ta kategoriya`;
     }
+    const pictured = all.filter(product => product.images).length, shots = all.reduce((sum, product) => sum + (product.images || 0), 0);
     $("product-count").textContent = all.length;
-    $("barcode-count").textContent = all.filter(product => product.barcode).length;
-    $("missing-count").textContent = all.filter(product => !product.images).length;
+    $("barcode-count").textContent = `${all.filter(product => product.barcode).length} tasida shtrix-kod`;
+    $("image-count").textContent = shots;
+    $("image-note").textContent = all.length ? `mahsulotga o‘rtacha ${(shots / all.length).toFixed(1)} ta` : "";
+    $("ready-count").textContent = all.length ? Math.round(100 * pictured / all.length) + "%" : "—";
+    $("missing-count").textContent = all.length - pictured ? `${all.length - pictured} ta mahsulot rasmsiz` : "hamma mahsulotda rasm bor";
   }
+
+  // Katak yoki ro'yxat ko'rinishi: tanlov shu brauzerda eslab qolinadi.
+  const viewKey = "rasta-catalog-view";
+  function setView(view) {
+    $("grid").classList.toggle("list", view === "list");
+    document.querySelectorAll(".catalog-view button").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.view === view)));
+    try { localStorage.setItem(viewKey, view); } catch (e) { /* eslab qolinmaydi */ }
+  }
+  document.querySelectorAll(".catalog-view button").forEach(button => { button.onclick = () => setView(button.dataset.view); });
+  try { if (localStorage.getItem(viewKey) === "list") setView("list"); } catch (e) { /* standart ko'rinish */ }
 
   function render() {
     const [query, category, brand, images] = filters.map(id => $(id).value);
@@ -67,7 +81,7 @@ export default function mountPage() {
             <strong class="nm">${esc(p.name)}</strong>
             <span class="catalog-brand">${esc([p.brand, p.category].filter(Boolean).join(" · ") || "Brend va kategoriya kiritilmagan")}</span>
             <span class="catalog-code">${esc(p.sku_id)}${p.barcode ? " · " + esc(p.barcode) : ""}</span>
-            <span class="meta"><span class="chip${p.images ? "" : " catalog-no-photo"}">${p.images ? p.images + " ta rasm" : "Rasmsiz"}</span>${icon("arrow-right")}</span>
+            <span class="meta"><span class="chip${p.images ? p.images < 2 ? " catalog-few" : "" : " catalog-no-photo"}">${icon("image")}${p.images ? p.images + " rasm" : "Rasmsiz"}</span>${icon("arrow-right")}</span>
           </span>
         </button>
       </article>`).join("");

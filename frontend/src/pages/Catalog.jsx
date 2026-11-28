@@ -6,8 +6,8 @@ export default function Catalog() {
       <main className="page workspace-page catalog-page">
         <div className="work-heading">
           <div>
-            <h1>Mahsulotlar katalogi</h1>
-            <p id="sub">Mahsulotlar va AI uchun namuna rasmlari</p>
+            <h1>Mahsulot katalogi</h1>
+            <p id="sub">Mahsulotlar va ularning namuna rasmlari. Yangi mahsulot uchun bitta aniq rasm yetarli.</p>
           </div>
           <div className="page-actions">
             <button className="btn ghost" id="reindexAll" type="button" hidden><Icon name="refresh" />Qayta o‘rganish</button>
@@ -24,10 +24,14 @@ export default function Catalog() {
         </section>
         <section id="catalog-content" hidden>
           <div className="catalog-metrics" aria-label="Katalog ko‘rsatkichlari">
-            <div className="card"><span>Mahsulotlar</span><strong id="product-count">0</strong></div>
-            <div className="card"><span>Kategoriyalar</span><strong id="category-count">0</strong></div>
-            <div className="card"><span>Shtrix-kodli</span><strong id="barcode-count">0</strong></div>
-            <div className="card"><span>Rasmsiz</span><strong id="missing-count">0</strong></div>
+            <div className="d2-kpi green"><div className="d2-kpi-head"><span className="d2-tile"><Icon name="box" /></span><span>Mahsulotlar</span></div>
+              <div><strong id="product-count">0</strong><small className="d2-kpi-note" id="category-count"></small></div></div>
+            <div className="d2-kpi blue"><div className="d2-kpi-head"><span className="d2-tile"><Icon name="tag" /></span><span>Brendlar</span></div>
+              <div><strong id="brand-count">0</strong><small className="d2-kpi-note" id="barcode-count"></small></div></div>
+            <div className="d2-kpi violet"><div className="d2-kpi-head"><span className="d2-tile"><Icon name="image" /></span><span>Namuna rasmlar</span></div>
+              <div><strong id="image-count">0</strong><small className="d2-kpi-note" id="image-note"></small></div></div>
+            <div className="d2-kpi teal"><div className="d2-kpi-head"><span className="d2-tile"><Icon name="scan" /></span><span>AI tayyorligi</span></div>
+              <div><strong id="ready-count">—</strong><small className="d2-kpi-note" id="missing-count"></small></div></div>
           </div>
           <div className="card catalog-filters">
             <label className="field catalog-query"><span>Qidiruv</span><span className="search"><span><Icon name="search" /></span>
@@ -41,7 +45,9 @@ export default function Catalog() {
               </select></label>
             </div>
           </div>
-          <div className="catalog-results"><p id="result-count" aria-live="polite"></p><button className="btn ghost" id="reset" hidden>Filtrlarni tozalash</button></div>
+          <div className="catalog-results"><p id="result-count" aria-live="polite"></p><button className="btn ghost" id="reset" hidden>Filtrlarni tozalash</button>
+            <div className="segmented catalog-view" role="group" aria-label="Ko‘rinish">
+              <button type="button" data-view="grid" aria-pressed="true">Katak</button><button type="button" data-view="list" aria-pressed="false">Ro‘yxat</button></div></div>
           <div className="grid" id="grid"></div>
           <div className="catalog-empty card" id="empty" hidden></div>
           <nav className="catalog-pagination" id="pagination" aria-label="Katalog sahifalari" hidden>
