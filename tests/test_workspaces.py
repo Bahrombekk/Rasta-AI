@@ -223,3 +223,29 @@ def test_shelf_insights_rank_brands_and_products_across_audits():
     assert shelf_insights([]) == {"audits": 0, "unknown": 0, "missing_facings": 0, "fill_pct": None,
                                   "fill_audits": 0, "brand_count": 0, "product_count": 0, "brands": [], "products": []}
 
+
+def test_landing_content_is_public_to_read_and_only_super_admin_edits(tmp_path, monkeypatch, workspace_database):
+    accounts = Accounts(workspace_database)
+    accounts.create("root-admin", INITIAL, "super_admin")
+    accounts.create("legacy-admin", INITIAL)
+    spaces = Workspaces(accounts)
+    monkeypatch.setattr(web.State, "pipe", FakePipe())
+    monkeypatch.setattr(web.State, "images_dir", tmp_path / "images")
+    app = web.create_app(Config({"catalog": {"path": ":memory:"}}), accounts=accounts, workspaces=spaces)
+    content = {"hero": {"title": "  Javon holati  ", "accent": "bir qarashda"}, "trust": {"show": False, "names": ["Bahor", "Nur"]}}
+    with TestClient(app) as guest, TestClient(app) as root, TestClient(app) as admin:
+        assert guest.get("/api/landing").json() == {"content": None}             # kirmagan mehmon ham o'qiy oladi
+        assert guest.put("/api/landing", headers=HEADERS, json=content).status_code == 401
+        assert login(admin, "legacy-admin").status_code == 200
+        assert admin.put("/api/landing", headers=HEADERS, json=content).status_code == 403
+        assert login(root, "root-admin").status_code == 200
+        saved = root.put("/api/landing", headers=HEADERS, json=content)
+        assert saved.status_code == 200 and saved.json()["content"]["hero"]["title"] == "Javon holati"
+        assert guest.get("/api/landing").json()["content"]["trust"] == {"show": False, "names": ["Bahor", "Nur"]}
+        for wrong in ({"hero": {"title": "x" * 601}}, {"hero": 5}, {"bad key": "x"}, {"list": ["x"] * 31}):
+            assert root.put("/api/landing", headers=HEADERS, json=wrong).status_code == 400
+        assert guest.get("/api/landing").json()["content"]["hero"]["accent"] == "bir qarashda"   # xato so'rov saqlanganini buzmaydi
+        assert admin.delete("/api/landing", headers=HEADERS).status_code == 403
+        assert root.delete("/api/landing", headers=HEADERS).json() == {"content": None}
+        assert guest.get("/api/landing").json() == {"content": None}
+

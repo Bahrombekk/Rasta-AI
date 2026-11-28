@@ -25,6 +25,7 @@ const routes = {
   "/team": ["team", "Jamoa", Team, () => import("./controllers/team.js")],
   "/field": ["field", "Tashriflar", Field, () => import("./controllers/field.js")],
   "/platform": ["platform", "Platforma statistikasi", Workspace, workspaceController],
+  "/site": ["site", "Landing sahifa", Workspace, workspaceController],
   "/organizations": ["organizations", "Korxonalar", Workspace, workspaceController],
   "/dashboard": ["dashboard", "Bosh panel", Workspace, workspaceController],
   "/reports": ["reports", "Hisobotlar", Workspace, workspaceController],

@@ -66,6 +66,7 @@ class Workspaces:
         database.migrate("002_workspaces")
         database.migrate("003_field", field_visit_column=True)
         database.migrate("004_query_indexes")
+        database.migrate("006_site_content")
         if database.postgres:
             database.migrate("005_tenant_constraints")
         self.field = FieldOperations(self.db)
@@ -105,6 +106,20 @@ class Workspaces:
                              (username, hashed, int(time.time()))).fetchone()["id"]
         db.execute("INSERT INTO members VALUES(?,?,?)", (user_id, org_id, role))
         return {"id": user_id, "username": username, "role": role, "active": True}
+
+    def site_content(self, name):
+        """Tashqi sahifaning super admin saqlagan mazmuni (JSON) yoki None — standart matnlar ishlatiladi."""
+        with self.db() as db:
+            row = db.execute("SELECT value FROM site_content WHERE name=?", (name,)).fetchone()
+        return json.loads(row["value"]) if row else None
+
+    def save_site_content(self, name, value, actor_id):
+        """value=None — saqlangan mazmun o'chiriladi (standart holatga qaytadi)."""
+        with self.db() as db:
+            db.execute("DELETE FROM site_content WHERE name=?", (name,))
+            if value is not None:
+                db.execute("INSERT INTO site_content(name,value,updated,updated_by) VALUES(?,?,?,?)",
+                           (name, json.dumps(value, ensure_ascii=False), int(time.time()), actor_id))
 
     @staticmethod
     def _platform_event(db, actor_id, org_id, action, subject):

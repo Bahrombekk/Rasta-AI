@@ -7,6 +7,7 @@ const links = {
   team: ["/team", "users", "Jamoa"],
   organizations: ["/organizations", "building", "Korxonalar"],
   platform: ["/platform", "chart", "Platforma statistikasi"],
+  site: ["/site", "image", "Landing sahifa"],
   dashboard: ["/dashboard", "home", "Bosh panel"],
   field: ["/field", "route", "Tashriflar"],
   reports: ["/reports", "report", "Hisobotlar"],
@@ -14,7 +15,7 @@ const links = {
   members: ["/members", "users", "Xodimlar"],
 };
 const workspaceMenus = {
-  super_admin: ["platform", "organizations", "catalog"],
+  super_admin: ["platform", "organizations", "catalog", "site"],
   org_admin: ["dashboard", "field", "analysis", "reports", "catalog", "stores", "members"],
   operator: ["field", "analysis", "reports"],
 };

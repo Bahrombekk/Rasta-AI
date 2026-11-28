@@ -1,41 +1,18 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import "../styles/landing.css";
 import LIcon from "../components/landing/icons.jsx";
 import Compare from "../components/landing/Compare.jsx";
 import { Dashboard, Phones } from "../components/landing/Mockups.jsx";
+import { loadContent, mergeContent, safeHref } from "../landingContent.js";
 
-// NAMUNA ma'lumotlar: haqiqiy aloqa manzillari va mijozlar ro'yxati bilan almashtiriladi.
-const CONTACT = { place: "Toshkent, O‘zbekiston", email: "hello@rasta.ai", phone: "+998 71 200 00 00", telegram: "" };
-const DEMO = "#demo";
-const demoMail = `mailto:${CONTACT.email}?subject=${encodeURIComponent("Rasta AI demo")}`;
-const telegram = CONTACT.telegram ? "https://t.me/" + CONTACT.telegram : demoMail;
-
-const NAV = [["Mahsulot", "#mahsulot"], ["Yechimlar", "#yechimlar"], ["Tariflar", DEMO], ["Blog", DEMO]];
-const TRUST = [["layers", "Sharq", "Ichimliklari"], ["leaf", "Oltin", "Vodiy"], ["drop", "Toza", "Sut"],
-  ["flower", "Yashil", "Bog‘"], ["cup", "Nur", "Konditer"], ["sunrise", "Bahor", "Foods"]];
-const PERKS = [["wifi-off", "Internetsiz ishlaydi"], ["image", "Rasm sifatini tekshiradi"], ["pin", "GPS bilan tasdiqlaydi"]];
-const SIDES = [
-  ["user", "green", "Agent uchun", ["Kunlik marshrut va do‘konlar ro‘yxati", "Bir tugma bilan suratga olish — qolganini AI qiladi",
-    "Internet bo‘lmasa ham ish to‘xtamaydi", "Admin izohi va qaytarilgan hisobotlar shu yerda"]],
-  ["chart", "blue", "Menejer uchun", ["Har bir tashrif — rasm, vaqt va GPS bilan", "Javondagi ulush va bo‘sh joylar avtomatik",
-    "Hisobotni bir bosishda tasdiqlash yoki qaytarish", "Agentlar reytingi va muddati o‘tgan topshiriqlar"]],
-];
+// Matnlar landingContent.js da (standart) va serverda (super admin o'zgartirgani); bu yerda — faqat bezak qismlar.
+const TRUST_ICONS = ["layers", "leaf", "drop", "flower", "cup", "sunrise"];
+const PERK_ICONS = ["wifi-off", "image", "pin"];
+const SIDE_LOOKS = [["user", "green"], ["chart", "blue"]];
+const DAY_LOOKS = [["route", "blue"], ["pin", "violet"], ["camera", "teal"], ["spark", "signal"], ["check-circle", "green"]];
+const FEATURE_TILES = [["target", "green"], ["alert", "red"], ["route", "violet"], ["check-circle", "amber"], ["phone", "teal"]];
 const CHIPS = [["Bliss Apelsin 1L", "96%", "green"], ["Dena Multifrukt", "94%", "green"], ["Bliss Olma 0,5L", "97%", "green"],
   ["Noma’lum mahsulot", "—", "amber"], ["Bliss Shaftoli 1L", "95%", "green"], ["Bo‘sh joy", "2-qator", "red"], ["Rooda Kivi", "92%", "green"]];
-const DAY = [
-  ["route", "blue", "09:00", "Marshrut tayyor", "5 ta do‘kon, 18 km"],
-  ["pin", "violet", "10:12", "Do‘konga keldi", "GPS: 18 m"],
-  ["camera", "teal", "10:14", "Javon suratga olindi", "sifat: yaxshi"],
-  ["spark", "signal", "10:14", "AI natija", "65 mahsulot · 3 bo‘sh joy"],
-  ["check-circle", "green", "10:31", "Menejer tasdiqladi", "izoh: “Bliss qo‘shilsin”"],
-];
-const RESULTS = [["5×", "tezroq audit", "qo‘lda tekshiruvga nisbatan", true], ["97%", "aniqlik", "mahsulotni tanishda", false],
-  ["−40%", "bo‘sh joylar", "pilotning birinchi oyida", true], ["1 kun", "ishga tushirish", "katalog va agentlar bilan", false]];
-const FOOTER = [
-  ["Mahsulot", [["Javon tahlili", "#mahsulot"], ["Tashriflar", "#ilova"], ["Hisobotlar", "#panel"], ["Mobil ilova", "#ilova"]]],
-  ["Kompaniya", [["Biz haqimizda", "#yechimlar"], ["Blog", DEMO], ["Vakansiyalar", DEMO], ["Aloqa", DEMO]]],
-  ["Yordam", [["Hujjatlar", DEMO], ["Integratsiya", DEMO], ["Maxfiylik", DEMO], ["Shartlar", DEMO]]],
-];
 
 function Logo({ note }) {
   return <a className="l-logo" href="#top">
@@ -46,27 +23,62 @@ function Logo({ note }) {
 
 function Button({ href, icon, primary, small, arrow, children }) {
   const classes = ["l-btn", primary ? "primary" : "secondary", small && "sm"].filter(Boolean).join(" ");
-  return <a className={classes} href={href}>
+  return <a className={classes} href={safeHref(href)}>
     {icon && <LIcon name={icon} />}{children}{arrow && <LIcon name="arrow-right" />}
   </a>;
 }
 
 function Heading({ eyebrow, title, lead, id }) {
   return <header className="l-heading">
-    <p className="l-eyebrow">{eyebrow}</p>
+    {eyebrow && <p className="l-eyebrow">{eyebrow}</p>}
     <h2 id={id}>{title}</h2>
     {lead && <p className="l-lead">{lead}</p>}
   </header>;
 }
 
+// Imkoniyat kartalarining tepasidagi kichik ko'rgazmalar (bezak): tartib bo'yicha beshta kartaga mos.
+const VISUALS = [
+  <div className="l-visual chips" aria-hidden="true">
+    {CHIPS.map(([name, value, tone]) => <span className={"l-chip " + tone} key={name}><i />{name}<b>{value}</b></span>)}
+  </div>,
+  <div className="l-visual alerts" aria-hidden="true">
+    <div><LIcon name="alert" /><span><b>Bliss Apelsin 1L</b>2-qator · tugagan</span></div>
+    <div><LIcon name="alert" /><span><b>Dena Shaftoli</b>3-qator · 1 dona qoldi</span></div>
+  </div>,
+  <div className="l-visual map" aria-hidden="true">
+    <svg viewBox="0 0 320 120" preserveAspectRatio="xMidYMid slice">
+      <path d="M-10 86C60 70 90 96 150 74s96-44 180-30M-10 30c50 12 96-10 150 6s110 40 190 20M70-10c6 40-14 70 10 140M230-10c-14 50 14 80-4 140" />
+    </svg>
+    <i className="green" style={{ left: "22%", top: "30%" }} /><i className="violet" style={{ left: "48%", top: "22%" }} />
+    <i className="amber" style={{ left: "36%", top: "62%" }} /><i className="teal" style={{ left: "70%", top: "50%" }} />
+  </div>,
+  <div className="l-visual approve" aria-hidden="true">
+    <img className="thumb" src="/static/landing/shelf-800.webp" alt="" width="52" height="52" loading="lazy" />
+    <span><b>Yunusobod do‘koni</b>152 mahsulot · 4 qator</span><i className="ok"><LIcon name="check" /></i>
+  </div>,
+  <div className="l-visual offline" aria-hidden="true">
+    <LIcon name="wifi-off" /><span><b>Internet yo‘q</b>2 ta audit keyin yuboriladi</span>
+  </div>,
+];
+
 export default function Landing() {
   const drawer = useRef(null);
+  const [content, setContent] = useState(null);
   useEffect(() => {
+    let active = true;
+    loadContent().then(saved => { if (active) setContent(mergeContent(saved)); });
     document.title = "Rasta AI — javoningizni soniyalarda tahlil qiling";
     document.body.classList.add("landing-page");
-    return () => document.body.classList.remove("landing-page");
+    return () => { active = false; document.body.classList.remove("landing-page"); };
   }, []);
   const closeDrawer = () => drawer.current?.close();
+  if (!content) return <div className="landing" aria-busy="true" />;
+
+  const { nav, hero, compare, trust, app, sides, panel, features, day, results, cta, contact, footer } = content;
+  const mail = contact.email ? `mailto:${contact.email}?subject=${encodeURIComponent("Rasta AI demo")}` : "";
+  const phone = contact.phone ? "tel:" + contact.phone.replace(/[^+\d]/g, "") : "";
+  const telegram = /^[A-Za-z0-9_]{3,64}$/.test(contact.telegram) ? "https://t.me/" + contact.telegram : "";
+  const reach = mail || telegram || phone || "#demo";
 
   return <div className="landing" id="top">
     <a className="l-skip" href="#main">Asosiy qismga o‘tish</a>
@@ -74,11 +86,11 @@ export default function Landing() {
       <div className="l-wrap">
         <Logo />
         <nav className="l-nav-links" aria-label="Asosiy menyu">
-          {NAV.map(([label, href], i) => <a key={label} href={href} aria-current={i ? undefined : "true"}>{label}</a>)}
+          {nav.links.map(({ label, href }, i) => <a key={label + i} href={safeHref(href)} aria-current={i ? undefined : "true"}>{label}</a>)}
         </nav>
         <div className="l-nav-actions">
-          <a className="l-nav-login" href="/login">Kirish</a>
-          <Button href={DEMO} primary small arrow><span className="l-wide">Demo so‘rash</span><span className="l-narrow">Demo</span></Button>
+          <a className="l-nav-login" href="/login">{nav.login}</a>
+          <Button href="#demo" primary small arrow><span className="l-wide">{nav.demo}</span><span className="l-narrow">Demo</span></Button>
           <button className="l-burger" type="button" aria-label="Menyuni ochish" aria-haspopup="dialog"
             onClick={() => drawer.current.showModal()}><LIcon name="menu" /></button>
         </div>
@@ -88,178 +100,139 @@ export default function Landing() {
       <div className="l-drawer-head"><Logo />
         <button className="l-burger" type="button" aria-label="Menyuni yopish" onClick={closeDrawer}><LIcon name="x" /></button></div>
       <nav aria-label="Mobil menyu">
-        {NAV.map(([label, href]) => <a key={label} href={href} onClick={closeDrawer}>{label}</a>)}
-        <a href="/login">Kirish</a>
+        {nav.links.map(({ label, href }, i) => <a key={label + i} href={safeHref(href)} onClick={closeDrawer}>{label}</a>)}
+        <a href="/login">{nav.login}</a>
       </nav>
-      <Button href={DEMO} primary arrow>Demo so‘rash</Button>
+      <Button href="#demo" primary arrow>{nav.demo}</Button>
     </dialog>
 
     <main id="main">
       <section className="l-hero" aria-labelledby="hero-title">
         <div className="l-wrap">
-          <h1 id="hero-title">Javoningizda nima bo‘layotganini <span>soniyalarda ko‘ring</span></h1>
-          <p className="l-lead">Agent javonni suratga oladi — Rasta AI mahsulotlarni taniydi, raqobatchilar ulushini hisoblaydi
-            va bo‘sh joylarni belgilaydi. Siz esa faqat qaror qabul qilasiz.</p>
+          <h1 id="hero-title">{hero.title} <span>{hero.accent}</span></h1>
+          <p className="l-lead">{hero.lead}</p>
           <div className="l-actions">
-            <Button href={DEMO} primary arrow>Bepul sinab ko‘rish</Button>
-            <Button href="#mahsulot" icon="eye">2 daqiqalik video</Button>
+            {hero.primary.label && <Button href={hero.primary.href} primary arrow>{hero.primary.label}</Button>}
+            {hero.secondary.label && <Button href={hero.secondary.href} icon="eye">{hero.secondary.label}</Button>}
           </div>
-          <p className="l-fine">Kredit karta talab qilinmaydi · 30 kun bepul · O‘rnatish 1 kunda</p>
+          {hero.note && <p className="l-fine">{hero.note}</p>}
         </div>
       </section>
 
-      <section className="l-section tight" id="mahsulot" aria-label="Oldin va keyin">
-        <div className="l-wrap"><Compare /></div>
-      </section>
+      {compare.show && <section className="l-section tight" id="mahsulot" aria-label="Oldin va keyin">
+        <div className="l-wrap"><Compare text={compare} /></div>
+      </section>}
 
-      <section className="l-trust" aria-label="Mijozlar">
+      {trust.show && trust.names.length > 0 && <section className="l-trust" aria-label="Mijozlar">
         <div className="l-wrap">
-          <p>Ichimlik, sut va konditer mahsulotlari ishlab chiqaruvchilari tanlovi</p>
-          <ul>{TRUST.map(([icon, bold, rest]) => <li key={bold}><LIcon name={icon} /><b>{bold}</b> {rest}</li>)}</ul>
+          <p>{trust.title}</p>
+          <ul>{trust.names.map((name, i) => {
+            const [first, ...rest] = name.split(" ");
+            return <li key={name + i}><LIcon name={TRUST_ICONS[i % TRUST_ICONS.length]} /><b>{first}</b> {rest.join(" ")}</li>;
+          })}</ul>
         </div>
-      </section>
+      </section>}
 
-      <section className="l-section l-app" id="ilova" aria-labelledby="app-title">
+      {app.show && <section className="l-section l-app" id="ilova" aria-labelledby="app-title">
         <div className="l-wrap">
           <div className="l-app-text">
-            <p className="l-badge"><i />Savdo agentlari va merchandayzerlar uchun</p>
-            <h2 id="app-title">Agent suratga oladi. <span>Menejer darhol ko‘radi.</span></h2>
-            <p className="l-lead">Rasta AI mobil ilovasi agentning butun kunini bitta joyga yig‘adi: marshrut, tashriflar, javon rasmi
-              va tovar topshirish. Hisobot esa o‘zi tayyor bo‘ladi.</p>
+            {app.badge && <p className="l-badge"><i />{app.badge}</p>}
+            <h2 id="app-title">{app.title} <span>{app.accent}</span></h2>
+            <p className="l-lead">{app.lead}</p>
             <div className="l-actions">
-              <Button href="/login" primary icon="phone">Ilovani sinab ko‘rish</Button>
-              <Button href={DEMO} icon="calendar">Demo so‘rash</Button>
+              {app.primary.label && <Button href={app.primary.href} primary icon="phone">{app.primary.label}</Button>}
+              {app.secondary.label && <Button href={app.secondary.href} icon="calendar">{app.secondary.label}</Button>}
             </div>
-            <ul className="l-perks">{PERKS.map(([icon, label]) => <li key={label}><LIcon name={icon} />{label}</li>)}</ul>
+            <ul className="l-perks">{app.perks.map((label, i) => <li key={label + i}><LIcon name={PERK_ICONS[i % PERK_ICONS.length]} />{label}</li>)}</ul>
           </div>
           <Phones />
         </div>
-      </section>
+      </section>}
 
-      <section className="l-section" id="yechimlar" aria-labelledby="sides-title">
+      {sides.show && <section className="l-section" id="yechimlar" aria-labelledby="sides-title">
         <div className="l-wrap">
-          <Heading id="sides-title" eyebrow="Kimga nima beradi" title="Bir ilova — ikki tomon uchun foyda"
-            lead="Agent ortiqcha qog‘ozbozlikdan qutuladi, menejer esa taxmin emas, aniq raqamlar bilan ishlaydi." />
+          <Heading id="sides-title" eyebrow={sides.eyebrow} title={sides.title} lead={sides.lead} />
           <div className="l-sides">
-            {SIDES.map(([icon, tone, title, items]) => <article className="l-card" key={title}>
-              <h3><span className={"l-tile " + tone}><LIcon name={icon} /></span>{title}</h3>
-              <ul className="l-checks">{items.map(item => <li key={item}><LIcon name="check-circle" />{item}</li>)}</ul>
+            {sides.cards.map(({ title, items }, i) => <article className="l-card" key={i}>
+              <h3><span className={"l-tile " + SIDE_LOOKS[i][1]}><LIcon name={SIDE_LOOKS[i][0]} /></span>{title}</h3>
+              <ul className="l-checks">{items.map((item, n) => <li key={item + n}><LIcon name="check-circle" />{item}</li>)}</ul>
             </article>)}
           </div>
         </div>
-      </section>
+      </section>}
 
-      <section className="l-section" id="panel" aria-labelledby="panel-title">
+      {panel.show && <section className="l-section" id="panel" aria-labelledby="panel-title">
         <div className="l-wrap">
-          <Heading id="panel-title" eyebrow="Menejer uchun" title="Bitta panel — barcha savdo nuqtalari"
-            lead="Har kuni ertalab qaysi do‘konga e’tibor kerakligini, qaysi agent qayerda ekanini va brendingiz javonda qanday turganini biling." />
+          <Heading id="panel-title" eyebrow={panel.eyebrow} title={panel.title} lead={panel.lead} />
           <Dashboard />
         </div>
-      </section>
+      </section>}
 
-      <section className="l-section" id="imkoniyatlar" aria-labelledby="features-title">
+      {features.show && <section className="l-section" id="imkoniyatlar" aria-labelledby="features-title">
         <div className="l-wrap">
-          <Heading id="features-title" eyebrow="Imkoniyatlar" title="Qo‘lda qilinadigan ishni AI bajaradi" />
+          <Heading id="features-title" eyebrow={features.eyebrow} title={features.title} />
           <div className="l-bento">
-            <article className="l-card wide">
-              <div className="l-visual chips" aria-hidden="true">
-                {CHIPS.map(([name, value, tone]) => <span className={"l-chip " + tone} key={name}><i />{name}<b>{value}</b></span>)}
-              </div>
-              <span className="l-tile green"><LIcon name="target" /></span>
-              <h3>Mahsulotni bir qarashda taniydi</h3>
-              <p>Har bir mahsulot katalogingiz bilan solishtiriladi. Yangi mahsulot qo‘shish uchun bitta rasm kifoya — modelni
-                qayta o‘rgatish yoki kutish shart emas.</p>
-            </article>
-            <article className="l-card">
-              <div className="l-visual alerts" aria-hidden="true">
-                <div><LIcon name="alert" /><span><b>Bliss Apelsin 1L</b>2-qator · tugagan</span></div>
-                <div><LIcon name="alert" /><span><b>Dena Shaftoli</b>3-qator · 1 dona qoldi</span></div>
-              </div>
-              <span className="l-tile red"><LIcon name="alert" /></span>
-              <h3>Bo‘sh joyni o‘z vaqtida</h3>
-              <p>Tugagan mahsulot haqida darhol xabar oling — sotuv yo‘qolishidan oldin.</p>
-            </article>
-            <article className="l-card">
-              <div className="l-visual map" aria-hidden="true">
-                <svg viewBox="0 0 320 120" preserveAspectRatio="xMidYMid slice">
-                  <path d="M-10 86C60 70 90 96 150 74s96-44 180-30M-10 30c50 12 96-10 150 6s110 40 190 20M70-10c6 40-14 70 10 140M230-10c-14 50 14 80-4 140" />
-                </svg>
-                <i className="green" style={{ left: "22%", top: "30%" }} /><i className="violet" style={{ left: "48%", top: "22%" }} />
-                <i className="amber" style={{ left: "36%", top: "62%" }} /><i className="teal" style={{ left: "70%", top: "50%" }} />
-              </div>
-              <span className="l-tile violet"><LIcon name="route" /></span>
-              <h3>Agentlar qayerda</h3>
-              <p>Tashrif, topshiriq va yetkazilgan tovar — xaritada, real vaqtda.</p>
-            </article>
-            <article className="l-card">
-              <div className="l-visual approve" aria-hidden="true">
-                <img className="thumb" src="/static/landing/shelf-800.webp" alt="" width="52" height="52" loading="lazy" /><span><b>Yunusobod do‘koni</b>152 mahsulot · 4 qator</span><i className="ok"><LIcon name="check" /></i>
-              </div>
-              <span className="l-tile amber"><LIcon name="check-circle" /></span>
-              <h3>Bir bosishda tasdiqlash</h3>
-              <p>Menejer hisobotni ko‘radi va tasdiqlaydi yoki izoh bilan qaytaradi.</p>
-            </article>
-            <article className="l-card">
-              <div className="l-visual offline" aria-hidden="true">
-                <LIcon name="wifi-off" /><span><b>Internet yo‘q</b>2 ta audit keyin yuboriladi</span>
-              </div>
-              <span className="l-tile teal"><LIcon name="phone" /></span>
-              <h3>Internetsiz ham ishlaydi</h3>
-              <p>Podvaldagi do‘konda ham agent ishini to‘xtatmaydi.</p>
-            </article>
+            {features.cards.map(({ title, text }, i) => <article className={i ? "l-card" : "l-card wide"} key={i}>
+              {VISUALS[i]}
+              <span className={"l-tile " + FEATURE_TILES[i][1]}><LIcon name={FEATURE_TILES[i][0]} /></span>
+              <h3>{title}</h3>
+              <p>{text}</p>
+            </article>)}
           </div>
         </div>
-      </section>
+      </section>}
 
-      <section className="l-section" id="kun" aria-labelledby="day-title">
+      {day.show && <section className="l-section" id="kun" aria-labelledby="day-title">
         <div className="l-wrap">
-          <Heading id="day-title" eyebrow="Real vaqt" title="Agentning bir kuni — Rasta bilan" />
+          <Heading id="day-title" eyebrow={day.eyebrow} title={day.title} />
           <ol className="l-day">
-            {DAY.map(([icon, tone, time, title, note]) => <li className={tone} key={title}>
-              <span className="l-day-dot"><LIcon name={icon} /></span>
+            {day.steps.map(({ time, title, note }, i) => <li className={DAY_LOOKS[i][1]} key={i}>
+              <span className="l-day-dot"><LIcon name={DAY_LOOKS[i][0]} /></span>
               <time>{time}</time><b>{title}</b><small>{note}</small>
             </li>)}
           </ol>
         </div>
-      </section>
+      </section>}
 
-      <section className="l-section tight" id="natijalar" aria-label="Natijalar">
+      {results.show && <section className="l-section tight" id="natijalar" aria-label="Natijalar">
         <div className="l-wrap">
           <dl className="l-results">
-            {RESULTS.map(([value, name, note, signal]) => <div key={name}>
-              <dt>{name}{note && <small>{note}</small>}</dt><dd className={signal ? "signal" : undefined}>{value}</dd>
+            {results.items.map(({ value, name, note }, i) => <div key={i}>
+              <dt>{name}{note && <small>{note}</small>}</dt><dd className={i % 2 ? undefined : "signal"}>{value}</dd>
             </div>)}
           </dl>
         </div>
-      </section>
+      </section>}
 
-      <section className="l-section" id="demo" aria-labelledby="cta-title">
+      {cta.show && <section className="l-section" id="demo" aria-labelledby="cta-title">
         <div className="l-wrap">
           <div className="l-cta">
-            <h2 id="cta-title">Javoningizni bugun tahlil qiling</h2>
-            <p className="l-lead">15 daqiqalik demo — o‘z rasmlaringiz bilan. Natijani shu yerning o‘zida ko‘rasiz.</p>
+            <h2 id="cta-title">{cta.title}</h2>
+            <p className="l-lead">{cta.lead}</p>
             <div className="l-actions">
-              <Button href={demoMail} primary arrow>Demo so‘rash</Button>
-              <Button href={telegram} icon="send">Telegram orqali yozish</Button>
+              {cta.primary && <Button href={reach} primary arrow>{cta.primary}</Button>}
+              {cta.secondary && telegram && <Button href={telegram} icon="send">{cta.secondary}</Button>}
             </div>
           </div>
         </div>
-      </section>
+      </section>}
     </main>
 
     <footer className="l-footer">
       <div className="l-wrap">
         <div className="l-footer-brand">
-          <Logo note="Savdo nuqtalari uchun AI" />
-          <address>{CONTACT.place}<br /><a href={"mailto:" + CONTACT.email}>{CONTACT.email}</a> ·{" "}
-            <a href={"tel:" + CONTACT.phone.replace(/\s/g, "")}>{CONTACT.phone}</a></address>
+          <Logo note={footer.tagline} />
+          <address>{contact.place}{contact.place && (contact.email || contact.phone) && <br />}
+            {contact.email && <a href={"mailto:" + contact.email}>{contact.email}</a>}
+            {contact.email && contact.phone && " · "}
+            {contact.phone && <a href={phone}>{contact.phone}</a>}</address>
         </div>
-        {FOOTER.map(([title, links]) => <nav key={title} aria-label={title}>
+        {footer.columns.map(({ title, links }, i) => <nav key={i} aria-label={title}>
           <h2>{title}</h2>
-          {links.map(([label, href]) => <a key={label} href={href}>{label}</a>)}
+          {links.map(({ label, href }, n) => <a key={label + n} href={safeHref(href)}>{label}</a>)}
         </nav>)}
         <div className="l-footer-base">
-          <p>© 2026 Rasta AI. Barcha huquqlar himoyalangan.</p>
+          <p>{footer.copyright}</p>
           <p className="l-langs"><b aria-current="true">O‘zbekcha</b> · <span lang="ru">Русский</span> · <span lang="en">English</span></p>
         </div>
       </div>

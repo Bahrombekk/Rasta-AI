@@ -563,7 +563,8 @@ def create_app(cfg: Optional[Config] = None, public: bool = False, *,
                 request.state.user = await run_in_threadpool(workspaces.identity, request.state.user)
             if request.method not in ("GET", "HEAD", "OPTIONS") and request.headers.get("X-Rasta-Request") != "1":
                 return JSONResponse({"detail": "So‘rov tasdiqlanmadi."}, status_code=403)
-            public_api = path in {"/api/session", "/api/session/login", "/api/session/logout", "/api/health"}
+            public_api = (path in {"/api/session", "/api/session/login", "/api/session/logout", "/api/health"}
+                          or path == "/api/landing" and request.method in ("GET", "HEAD"))
             if not public_api and request.state.user is None:
                 return JSONResponse({"detail": "Hisobingizga kiring."}, status_code=401)
         if path == "/api/team" or path.startswith("/api/team/"):
@@ -624,7 +625,7 @@ def create_app(cfg: Optional[Config] = None, public: bool = False, *,
             return FileResponse(index, headers={"Cache-Control": "no-cache"})
 
         for path in ("/", "/admin", "/login", "/team", "/account", "/dashboard", "/reports",
-                     "/organizations", "/platform", "/members", "/stores", "/field", "/landing"):
+                     "/organizations", "/platform", "/members", "/stores", "/field", "/landing", "/site"):
             app.add_api_route(path, page, methods=["GET"], include_in_schema=False)
 
     @app.get("/media/{sku}/{name}")

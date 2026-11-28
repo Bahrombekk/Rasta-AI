@@ -1,3 +1,5 @@
+import { mergeContent } from "../landingContent.js";
+
 export default function mountPage() {
   const $ = id => document.getElementById(id);
   const body = $("work-body"), actions = $("work-actions"), errorBox = $("work-error");
@@ -792,6 +794,96 @@ export default function mountPage() {
       await render(() => stores(days));
     });
   }
+  // ---------- Landing sahifa (super admin): tashqi sahifadagi hamma matn shu yerdan boshqariladi ----------
+  // Maydon: [yo'l, turi, nomi]. Turlar: text, area, bool, lines (har qatorda bitta), links (har qatorda «Nom | manzil»).
+  const many = (path, count, fields) => Array.from({length: count}, (_, i) =>
+    fields.map(([key, type, label]) => [`${path}.${i}.${key}`, type, `${i + 1}. ${label}`])).flat();
+  const button2 = (path, label) => [[`${path}.label`, "text", `${label} — matni`], [`${path}.href`, "text", `${label} — manzili`]];
+  const siteForm = [
+    ["Menyu", "Yuqoridagi havolalar va tugmalar", [["nav.links", "links", "Havolalar (har qatorda: Nom | manzil)"],
+      ["nav.login", "text", "Kirish havolasi"], ["nav.demo", "text", "Demo tugmasi"]]],
+    ["Bosh qism", "Sarlavha, izoh va ikki tugma", [["hero.title", "text", "Sarlavha"], ["hero.accent", "text", "Sarlavhaning rangli qismi"],
+      ["hero.lead", "area", "Izoh"], ...button2("hero.primary", "Asosiy tugma"), ...button2("hero.secondary", "Ikkinchi tugma"),
+      ["hero.note", "text", "Tugmalar ostidagi yozuv"]]],
+    ["Oldin / Keyin", "Surat ustidagi yozuvlar va uchta raqam", [["compare.show", "bool", "Bo‘limni ko‘rsatish"],
+      ["compare.beforeTitle", "text", "Chap yorliq"], ["compare.beforeNote", "text", "Chap yorliq izohi"],
+      ["compare.afterTitle", "text", "O‘ng yorliq"], ["compare.afterNote", "text", "O‘ng yorliq izohi"],
+      ...many("compare.stats", 3, [["value", "text", "raqam"], ["label", "text", "raqam nomi"]])]],
+    ["Mijozlar qatori", "Sarlavha va kompaniya nomlari", [["trust.show", "bool", "Bo‘limni ko‘rsatish"], ["trust.title", "text", "Sarlavha"],
+      ["trust.names", "lines", "Kompaniyalar (har qatorda bitta)"]]],
+    ["Mobil ilova", "Telefonlar yonidagi matn", [["app.show", "bool", "Bo‘limni ko‘rsatish"], ["app.badge", "text", "Yorliq"],
+      ["app.title", "text", "Sarlavha"], ["app.accent", "text", "Sarlavhaning rangli qismi"], ["app.lead", "area", "Izoh"],
+      ...button2("app.primary", "Asosiy tugma"), ...button2("app.secondary", "Ikkinchi tugma"), ["app.perks", "lines", "Afzalliklar (har qatorda bitta)"]]],
+    ["Ikki tomon", "Agent va menejer kartalari", [["sides.show", "bool", "Bo‘limni ko‘rsatish"], ["sides.eyebrow", "text", "Kichik sarlavha"],
+      ["sides.title", "text", "Sarlavha"], ["sides.lead", "area", "Izoh"],
+      ["sides.cards.0.title", "text", "1-karta nomi"], ["sides.cards.0.items", "lines", "1-karta bandlari (har qatorda bitta)"],
+      ["sides.cards.1.title", "text", "2-karta nomi"], ["sides.cards.1.items", "lines", "2-karta bandlari (har qatorda bitta)"]]],
+    ["Bosh panel ko‘rinishi", "Panel rasmi ustidagi matn", [["panel.show", "bool", "Bo‘limni ko‘rsatish"], ["panel.eyebrow", "text", "Kichik sarlavha"],
+      ["panel.title", "text", "Sarlavha"], ["panel.lead", "area", "Izoh"]]],
+    ["Imkoniyatlar", "Beshta karta", [["features.show", "bool", "Bo‘limni ko‘rsatish"], ["features.eyebrow", "text", "Kichik sarlavha"],
+      ["features.title", "text", "Sarlavha"], ...many("features.cards", 5, [["title", "text", "karta nomi"], ["text", "area", "karta matni"]])]],
+    ["Agentning bir kuni", "Besh qadamli vaqt chizig‘i", [["day.show", "bool", "Bo‘limni ko‘rsatish"], ["day.eyebrow", "text", "Kichik sarlavha"],
+      ["day.title", "text", "Sarlavha"], ...many("day.steps", 5, [["time", "text", "vaqt"], ["title", "text", "qadam nomi"], ["note", "text", "izoh"]])]],
+    ["Natijalar", "To‘rtta katta raqam", [["results.show", "bool", "Bo‘limni ko‘rsatish"],
+      ...many("results.items", 4, [["value", "text", "raqam"], ["name", "text", "nomi"], ["note", "text", "izoh"]])]],
+    ["Chaqiriq", "Sahifa oxiridagi blok", [["cta.show", "bool", "Bo‘limni ko‘rsatish"], ["cta.title", "text", "Sarlavha"], ["cta.lead", "area", "Izoh"],
+      ["cta.primary", "text", "Asosiy tugma (aloqa manziliga olib boradi)"], ["cta.secondary", "text", "Telegram tugmasi (Telegram kiritilganda chiqadi)"]]],
+    ["Aloqa", "Footer va tugmalar shu manzillarni ishlatadi", [["contact.place", "text", "Manzil"], ["contact.email", "text", "Email"],
+      ["contact.phone", "text", "Telefon"], ["contact.telegram", "text", "Telegram (@ belgisisiz)"]]],
+    ["Footer", "Pastki qism", [["footer.tagline", "text", "Logo ostidagi yozuv"], ["footer.copyright", "text", "Mualliflik yozuvi"],
+      ...[0, 1, 2].flatMap(i => [[`footer.columns.${i}.title`, "text", `${i + 1}-ustun nomi`],
+        [`footer.columns.${i}.links`, "links", `${i + 1}-ustun havolalari (har qatorda: Nom | manzil)`]])]],
+  ];
+  const at = (source, path) => path.split(".").reduce((value, key) => value?.[key], source);
+  function place(target, path, value) {
+    const keys = path.split(".");
+    keys.slice(0, -1).reduce((node, key, i) => node[key] ??= /^\d+$/.test(keys[i + 1]) ? [] : {}, target)[keys.at(-1)] = value;
+  }
+  const siteInput = (content, [path, type, label]) => {
+    const value = at(content, path);
+    if (type === "bool") return `<label class="check-field field site-wide"><input type="checkbox" data-path="${path}" data-type="bool"${value ? " checked" : ""}><span>${label}</span></label>`;
+    if (type === "text") return `<label class="field"><span>${label}</span><input class="input" data-path="${path}" data-type="text" maxlength="600" value="${esc(value)}"></label>`;
+    const text = type === "links" ? value.map(item => `${item.label} | ${item.href}`).join("\n") : type === "lines" ? value.join("\n") : value;
+    return `<label class="field site-wide"><span>${label}</span><textarea class="input" data-path="${path}" data-type="${type}" rows="${type === "area" ? 3 : Math.max(3, text.split("\n").length + 1)}" maxlength="${type === "area" ? 600 : 6000}">${esc(text)}</textarea></label>`;
+  };
+  async function site() {
+    heading("Landing sahifa", "Tashqi sahifadagi matnlar, tugmalar, mijozlar ro‘yxati va aloqa ma’lumotlari.",
+      link("/landing", "Sahifani ko‘rish", false, "eye") + button("site-reset", "Standart holat", "refresh", false) + button("site-save", "Saqlash", "check"));
+    const { content: saved } = await rastaJson("/api/landing");
+    const content = mergeContent(saved);
+    body.innerHTML = `<p class="site-state">${saved ? "Sahifada siz saqlagan matnlar ko‘rsatilmoqda." : "Hozir standart matnlar ko‘rsatilmoqda — hali hech narsa o‘zgartirilmagan."}
+        Bo‘sh qoldirilgan tugma yoki yozuv sahifada chiqmaydi.</p>
+      <form id="site-form" class="site-form">${siteForm.map(([title, note, fields], i) => `<details class="card site-section"${i < 2 ? " open" : ""}>
+        <summary><span><strong>${title}</strong><small>${note}</small></span>${icon("chevron")}</summary>
+        <div class="site-fields">${fields.map(item => siteInput(content, item)).join("")}</div></details>`).join("")}
+        <div class="err" id="site-error" role="alert"></div></form>`;
+    const collect = () => {
+      const next = {};
+      body.querySelectorAll("[data-path]").forEach(input => {
+        const type = input.dataset.type, lines = () => input.value.split("\n").map(line => line.trim()).filter(Boolean);
+        place(next, input.dataset.path, type === "bool" ? input.checked : type === "lines" ? lines()
+          : type === "links" ? lines().map(line => { const [label, ...rest] = line.split("|"); return {label: label.trim(), href: rest.join("|").trim() || "#"}; })
+          : input.value.trim());
+      });
+      return next;
+    };
+    $("site-save").onclick = async event => {
+      const control = event.currentTarget;
+      control.disabled = true;
+      $("site-error").textContent = "";
+      try {
+        await rastaJson("/api/landing", "PUT", collect());
+        toast("Saqlandi. Tashqi sahifa yangilandi.");
+        await render(site);
+      } catch (error) { $("site-error").textContent = error.message; control.disabled = false; }
+    };
+    $("site-reset").onclick = () => openEditor("Standart holatga qaytarish",
+      "<p>Siz saqlagan hamma matn o‘chiriladi va tashqi sahifa boshlang‘ich matnlarga qaytadi.</p>", async () => {
+        await rastaJson("/api/landing", "DELETE");
+        await render(site);
+      });
+  }
+
   rastaSession.then(value => {
     session = value;
     if (!value.workspaces || !value.user) {
@@ -800,7 +892,7 @@ export default function mountPage() {
       return;
     }
     const page = ({"/platform": platform, "/dashboard": dashboard, "/reports": reports, "/organizations": organizations,
-      "/members": members, "/stores": stores})[path];
+      "/members": members, "/stores": stores, "/site": site})[path];
     if (page) render(page);
   });
 }

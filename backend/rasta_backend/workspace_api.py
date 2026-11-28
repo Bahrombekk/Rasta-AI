@@ -2,9 +2,10 @@ import csv
 from dataclasses import dataclass
 from datetime import date, datetime
 import io
+import json
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 
 from .session_api import AdminUpdate, Login
@@ -63,6 +64,27 @@ class Review(BaseModel):
     feedback: str = Field(default="", max_length=1000)
 
 
+SITE_LIMIT = 60_000          # saqlanadigan sahifa mazmunining eng katta hajmi (JSON belgilari)
+
+
+def site_value(value, depth=0):
+    """Sahifa mazmuni: faqat matn, ha/yo'q, ro'yxat va lug'at; hajmi va chuqurligi cheklangan."""
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        if len(value) > 600:
+            raise ValueError("Matn 600 belgidan oshmasin.")
+        return value.strip()
+    if depth >= 6:
+        raise ValueError("Sahifa mazmuni tuzilishi noto‘g‘ri.")
+    if isinstance(value, list) and len(value) <= 30:
+        return [site_value(item, depth + 1) for item in value]
+    if isinstance(value, dict) and len(value) <= 40 and all(
+            isinstance(key, str) and key.isascii() and key.replace("_", "").isalnum() and len(key) <= 40 for key in value):
+        return {key: site_value(item, depth + 1) for key, item in value.items()}
+    raise ValueError("Sahifa mazmuni tuzilishi noto‘g‘ri.")
+
+
 def require(request, *roles):
     user = request.state.user
     if not user or user["role"] not in roles:
@@ -92,6 +114,29 @@ def router(workspaces):
         if overview is None:
             raise HTTPException(404, "Korxona topilmadi.")
         return overview
+
+    @api.get("/landing")
+    def landing_content():
+        """Ochiq: tashqi sahifa shu yerdan super admin saqlagan matnlarni oladi (yo'q bo'lsa — None)."""
+        return {"content": workspaces.site_content("landing")}
+
+    @api.put("/landing")
+    def save_landing(request: Request, body: dict = Body(...)):
+        actor = require(request, "super_admin")
+        try:
+            content = site_value(body)
+            if len(json.dumps(content, ensure_ascii=False)) > SITE_LIMIT:
+                raise ValueError("Sahifa mazmuni juda katta.")
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        workspaces.save_site_content("landing", content, actor["id"])
+        return {"content": content}
+
+    @api.delete("/landing")
+    def reset_landing(request: Request):
+        actor = require(request, "super_admin")
+        workspaces.save_site_content("landing", None, actor["id"])
+        return {"content": None}
 
     @api.get("/organizations")
     def organizations(request: Request):

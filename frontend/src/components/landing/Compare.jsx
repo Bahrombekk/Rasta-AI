@@ -29,7 +29,7 @@ export function ShelfPhoto({ marked = false, eager = false, alt = "" }) {
 
 const clamp = value => Math.min(100, Math.max(0, value));
 
-export default function Compare() {
+export default function Compare({ text }) {
   const [position, setPosition] = useState(50);
   const frame = useRef(null);
   const dragging = useRef(false);
@@ -59,15 +59,13 @@ export default function Compare() {
     <div className="l-compare-layer after" aria-hidden="true"><ShelfPhoto marked eager /></div>
 
     <div className="l-compare-tag before">
-      <strong>Oldin</strong><span>Qo‘lda: 25 daqiqa, xatolar bilan</span>
+      <strong>{text.beforeTitle}</strong><span>{text.beforeNote}</span>
     </div>
     <div className="l-compare-tag after">
-      <strong>Keyin · Rasta AI</strong><span>3 soniya, 97% aniqlik</span>
+      <strong>{text.afterTitle}</strong><span>{text.afterNote}</span>
     </div>
     <dl className="l-compare-result">
-      <div><dt>mahsulot</dt><dd>152</dd></div>
-      <div className="signal"><dt>mahsulot turi</dt><dd>30</dd></div>
-      <div><dt>qator</dt><dd>4</dd></div>
+      {text.stats.map(({ value, label }, i) => <div className={i === 1 ? "signal" : undefined} key={i}><dt>{label}</dt><dd>{value}</dd></div>)}
     </dl>
 
     <div className="l-compare-line" aria-hidden="true" />
