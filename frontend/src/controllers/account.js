@@ -24,4 +24,15 @@ export default function mountPage() {
     }
   };
   passwordButton.disabled = false;
+  const logout = document.getElementById("account-logout");
+  logout.onclick = async () => {
+    logout.disabled = true;
+    try {
+      await rastaJson("/api/session/logout", "POST");
+      location.replace("/login");
+    } catch (error) {
+      logout.disabled = false;
+      toast("Hisobdan chiqishda xato yuz berdi.");
+    }
+  };
 }

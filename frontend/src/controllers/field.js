@@ -93,18 +93,30 @@ export default function mountPage() {
   function agentHome() {
     const current = snapshot.visits.find(visit => !visit.finished);
     const pending = snapshot.tasks.filter(task => task.status === "pending" && stores.some(store => store.id === task.store_id));
-    heading("Mening tashriflarim", "Do‘konni tanlang va bajarilgan ishlarni qayd eting.");
-    body.innerHTML = `<div class="field-home">
-      ${current ? `<section class="field-current"><span class="field-current-state">Ochiq tashrif</span>
-       <h2>${esc(current.store)}</h2><p>Boshlandi · ${esc(rastaDate(current.started))}</p>
-       ${link(`/field?id=${current.id}`, "Tashrifni davom ettirish", "arrow-right", true)}</section>` : ""}
-      <div class="field-summary">${summary("Do‘konlar", stores.length, "store")}
-       ${summary("Ochiq topshiriqlar", pending.length, "report")}</div>
-      ${panel("Biriktirilgan do‘konlar", stores.length ? `<div class="field-stores">${stores.map(store => `<article class="field-store">
+    const tashkent = seconds => new Date((seconds + 5 * 3600) * 1000).toISOString().slice(0, 10);
+    const today = tashkent(Date.now() / 1000);
+    const visited = new Set(snapshot.visits.filter(visit => tashkent(visit.started) === today).map(visit => visit.store_id));
+    const done = snapshot.visits.filter(visit => visit.finished && tashkent(visit.started) === today).length;
+    const left = stores.filter(store => !visited.has(store.id));
+    const now = new Date(Date.now() + 5 * 3600 * 1000);                    // Toshkent vaqti
+    const day = `${["Yakshanba", "Dushanba", "Seshanba", "Chorshanba", "Payshanba", "Juma", "Shanba"][now.getUTCDay()]}, ${now.getUTCDate()}-${
+      ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"][now.getUTCMonth()]}`;
+    heading("Bugun", day);
+    const progress = stores.length ? Math.round(100 * visited.size / stores.length) : 0;
+    body.innerHTML = `<div class="field-home agent-today">
+      <section class="d2-card today-route"><div class="d2-head"><div><h2>Bugungi marshrut</h2><p>${count(stores.length)} ta do‘kon · ${count(pending.length)} ta ochiq topshiriq</p></div>
+          <i class="today-ring" style="--value:${progress}"><b>${count(visited.size)}/${count(stores.length)}</b></i></div>
+        <div class="d2-stats"><div><strong class="good">${count(done)}</strong><span>Bajarildi</span></div>
+          <div><strong class="busy">${current ? 1 : 0}</strong><span>Jarayonda</span></div>
+          <div><strong>${count(left.length)}</strong><span>Qoldi</span></div></div></section>
+      ${current ? `<section class="d2-card today-current"><span class="work-tag submitted">Jarayonda</span>
+        <h2>${esc(current.store)}</h2><p>Boshlandi · ${esc(rastaDate(current.started))} · ${count(current.audits)} audit · ${count(current.units)} dona</p>
+        ${link(`/field?id=${current.id}`, "Tashrifni davom ettirish", "arrow-right", true)}</section>` : ""}
+      ${panel(current ? "Keyingi do‘konlar" : "Biriktirilgan do‘konlar", stores.length ? `<div class="field-stores">${stores.map(store => `<article class="field-store">
         <span class="metric-icon">${icon("store")}</span><div><h3>${esc(store.name)}</h3>
         ${store.address ? `<p>${esc(store.address)}</p>` : ""}</div>
         ${current?.store_id === store.id ? link(`/field?id=${current.id}`, "Ochish", "arrow-right") :
-          `<button class="btn primary" type="button" data-start="${store.id}" ${current ? "disabled" : ""}>Tashrifni boshlash</button>`}</article>`).join("")}</div>`
+          `<button class="btn primary" type="button" data-start="${store.id}" ${current ? "disabled" : ""}>${visited.has(store.id) ? "Yana tashrif" : "Tashrifni boshlash"}</button>`}</article>`).join("")}</div>`
         : empty("Do‘kon biriktirilmagan", "Korxona admini do‘kon biriktirgach, tashrifni boshlashingiz mumkin.", "store"))}
       ${panel("Ochiq topshiriqlar", taskRows(pending))}
       ${panel("So‘nggi tashriflar", visitRows(snapshot.visits.filter(visit => visit.finished)))}</div>`;
@@ -169,7 +181,7 @@ export default function mountPage() {
       <footer>${who(visit.agent)}<span class="kb-due">${icon("clock")}${esc(rastaDate(visit.started).slice(0, 5) + rastaDate(visit.started).slice(11))}</span></footer></a>`;
     const pending = snapshot.tasks.filter(task => task.status === "pending"), closed = snapshot.tasks.filter(task => task.status !== "pending");
     const ongoing = snapshot.visits.filter(visit => !visit.finished), finished = snapshot.visits.filter(visit => visit.finished);
-    const column = (title, tone, cards, hint) => `<section class="kb-column ${tone}"><h2>${title}<small>${count(cards.length)}</small></h2>
+    const column = (title, tone, cards, hint, key) => `<section class="kb-column ${tone}" data-col="${key}"><h2>${title}<small>${count(cards.length)}</small></h2>
       ${cards.length ? cards.join("") : `<p class="kb-empty">${hint}</p>`}</section>`;
     const stat = (tone, glyph, label, value) => `<div><span class="d2-tile ${tone}">${icon(glyph)}</span><span>${label}<strong>${count(value)}</strong></span></div>`;
     body.innerHTML = `<div class="kb-stats">
@@ -177,18 +189,25 @@ export default function mountPage() {
         ${stat("green", "check-circle", "Bajarilgan topshiriqlar", closed.filter(task => task.status === "done").length)}
         ${stat("red", "clock", "Muddati o‘tgan", pending.filter(late).length)}
         ${stat("amber", "box", "Topshirilgan tovar", snapshot.visits.reduce((sum, visit) => sum + (visit.units || 0), 0))}</div>
-      <div class="kb-board">
-        <section class="kb-column team"><h2>Jamoa<small>${count(snapshot.agents.length)}</small></h2>
+      <div class="chip-row kb-tabs" role="group" aria-label="Ustunni tanlash">${[["team", "Jamoa", snapshot.agents.length], ["plan", "Reja", pending.length],
+          ["open", "Jarayonda", ongoing.length], ["done", "Bajarilgan", closed.length], ["visits", "Yakunlangan", finished.length]].map(([key, label, total]) =>
+          `<button type="button" class="v2chip" data-show="${key}" aria-pressed="${key === "plan"}">${label}<small>${count(total)}</small></button>`).join("")}</div>
+      <div class="kb-board" data-show="plan">
+        <section class="kb-column team" data-col="team"><h2>Jamoa<small>${count(snapshot.agents.length)}</small></h2>
           ${snapshot.agents.length ? snapshot.agents.map(agent => `<article class="kb-card">
             <footer>${who(agent.username)}${status(agent.active ? "Faol" : "To‘xtatilgan", agent.active ? "approved" : "returned")}</footer>
             <small>${count(agent.stores)} ta do‘kon biriktirilgan</small>
             <button class="btn" type="button" data-assign="${agent.id}">Do‘kon biriktirish</button></article>`).join("")
             : `<p class="kb-empty">Xodimlar sahifasida agent hisobini yarating.</p>`}</section>
-        ${column("Rejalashtirilgan", "blue", pending.map(taskCard), "Kutilayotgan topshiriq yo‘q.")}
-        ${column("Jarayonda", "violet", ongoing.map(visitCard), "Hozir ochiq tashrif yo‘q.")}
-        ${column("Bajarilgan", "amber", closed.map(taskCard), "Yopilgan topshiriqlar shu yerda.")}
-        ${column("Yakunlangan tashriflar", "green", finished.map(visitCard), "Yakunlangan tashriflar shu yerda.")}
+        ${column("Rejalashtirilgan", "blue", pending.map(taskCard), "Kutilayotgan topshiriq yo‘q.", "plan")}
+        ${column("Jarayonda", "violet", ongoing.map(visitCard), "Hozir ochiq tashrif yo‘q.", "open")}
+        ${column("Bajarilgan", "amber", closed.map(taskCard), "Yopilgan topshiriqlar shu yerda.", "done")}
+        ${column("Yakunlangan tashriflar", "green", finished.map(visitCard), "Yakunlangan tashriflar shu yerda.", "visits")}
       </div>`;
+    body.querySelectorAll(".kb-tabs [data-show]").forEach(control => control.onclick = () => {
+      body.querySelector(".kb-board").dataset.show = control.dataset.show;
+      body.querySelectorAll(".kb-tabs [data-show]").forEach(item => item.setAttribute("aria-pressed", String(item === control)));
+    });
     $("new-task").onclick = createTask;
     body.querySelectorAll("[data-assign]").forEach(button => button.onclick = () =>
       assign(snapshot.agents.find(agent => agent.id === Number(button.dataset.assign))).catch(e => error(e.message)));

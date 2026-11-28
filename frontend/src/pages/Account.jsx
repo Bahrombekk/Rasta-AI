@@ -1,3 +1,5 @@
+import { Icon, ThemeSwitch } from "../shared.jsx";
+
 export default function Account() {
   return (
     <>
@@ -9,6 +11,11 @@ export default function Account() {
               <div><h1 id="account-name">Mening hisobim</h1>
                 <p><span className="work-tag approved" id="account-role"></span><span id="account-org"></span></p></div>
             </div>
+          </section>
+          <section className="card card-pad account-card account-settings">
+            <h2>Sozlamalar</h2>
+            <div className="setting-row"><span><Icon name="moon" />Rang mavzusi</span><ThemeSwitch /></div>
+            <button className="btn danger-soft" type="button" id="account-logout"><Icon name="exit" />Hisobdan chiqish</button>
           </section>
           <section className="card card-pad account-card">
             <h2>Parolni almashtirish</h2>
