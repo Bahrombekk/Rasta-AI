@@ -49,3 +49,42 @@ def test_super_admin_manages_admins_and_revokes_sessions(tmp_path):
         assert employee.post("/api/session/logout", headers=HEADERS).status_code == 200
         assert store.session(token) is None
     assert len(Accounts(tmp_path / "accounts.sqlite3").list()) == 2
+
+
+def test_login_limits_count_failures_not_successes(tmp_path, monkeypatch):
+    import rasta_backend.accounts as accounts_module
+    monkeypatch.setattr(accounts_module, "CLIENT_LOGIN_LIMIT", 3)
+    monkeypatch.setattr(accounts_module, "LOGIN_LIMIT", 2)
+    monkeypatch.setattr(accounts_module, "ACCOUNT_LOGIN_LIMIT", 3)
+    store = Accounts(tmp_path / "accounts.sqlite3")
+    store.create("operator", INITIAL)
+    store.create("cashier", INITIAL)
+
+    # Bir IP (ofis NAT / proksi) ortidagi muvaffaqiyatli kirishlar IP limitini yemaydi.
+    for _ in range(5):
+        token, limited = store.login("operator", INITIAL, "10.0.0.1")
+        assert token and not limited
+
+    # IP+login: 2 xato urinishdan keyin shu IP'dan shu login bloklanadi...
+    assert store.login("operator", "wrong-password-1", "10.0.0.1") == (None, False)
+    assert store.login("operator", "wrong-password-2", "10.0.0.1") == (None, False)
+    assert store.login("operator", INITIAL, "10.0.0.1") == (None, True)
+    # ...lekin o'sha IP'dagi boshqa xodim kira oladi.
+    token, limited = store.login("cashier", INITIAL, "10.0.0.1")
+    assert token and not limited
+
+    # Login bo'yicha umumiy limit: IP almashtirib terish ham cheklanadi.
+    assert store.login("operator", "wrong-password-3", "10.0.0.2") == (None, False)
+    assert store.login("operator", INITIAL, "10.0.0.3") == (None, True)
+
+
+def test_session_cookie_is_secure_when_configured(tmp_path):
+    store = Accounts(tmp_path / "accounts.sqlite3")
+    store.create("operator", INITIAL)
+    with TestClient(create_app(accounts=store, secure_cookies=True)) as client:
+        response = login(client, "operator")
+        assert response.status_code == 200
+        assert "secure" in response.headers["set-cookie"].lower()
+        assert "Strict-Transport-Security" in client.get("/api/session").headers
+    with TestClient(create_app(accounts=store), base_url="https://rasta.test") as client:
+        assert "secure" in login(client, "operator").headers["set-cookie"].lower()
