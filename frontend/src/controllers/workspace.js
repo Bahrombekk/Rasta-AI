@@ -1,4 +1,4 @@
-import { mergeContent } from "../landingContent.js";
+import { mergeContent, safeHref } from "../landingContent.js";
 
 export default function mountPage() {
   const $ = id => document.getElementById(id);
@@ -903,93 +903,226 @@ export default function mountPage() {
     });
   }
   // ---------- Landing sahifa (super admin): tashqi sahifadagi hamma matn shu yerdan boshqariladi ----------
-  // Maydon: [yo'l, turi, nomi]. Turlar: text, area, bool, lines (har qatorda bitta), links (har qatorda «Nom | manzil»).
-  const many = (path, count, fields) => Array.from({length: count}, (_, i) =>
-    fields.map(([key, type, label]) => [`${path}.${i}.${key}`, type, `${i + 1}. ${label}`])).flat();
-  const button2 = (path, label) => [[`${path}.label`, "text", `${label} — matni`], [`${path}.href`, "text", `${label} — manzili`]];
+  // Bo'lim: [id, nomi, izohi, ko'rsatish yo'li (yoki ""), maydonlar]. Maydon: [yo'l, turi, nomi, yordamchi matn].
+  // Turlar: text, area, lines (har qatorda bitta), links (Nom + manzil qatorlari); ["group", nomi, maydonlar] — karta.
+  const many = (path, count, label, fields) => Array.from({length: count}, (_, i) =>
+    ["group", `${i + 1}-${label}`, fields.map(([key, type, name]) => [`${path}.${i}.${key}`, type, name])]);
+  const button2 = (path, label) => [[`${path}.label`, "text", `${label} — matni`], [`${path}.href`, "text", `${label} — manzili`, "#bo‘lim, /sahifa yoki https://…"]];
   const siteForm = [
-    ["Menyu", "Yuqoridagi havolalar va tugmalar", [["nav.links", "links", "Havolalar (har qatorda: Nom | manzil)"],
+    ["menu", "Menyu", "Yuqoridagi havolalar va tugmalar", "", [["nav.links", "links", "Menyu havolalari"],
       ["nav.login", "text", "Kirish havolasi"], ["nav.demo", "text", "Demo tugmasi"]]],
-    ["Bosh qism", "Sarlavha, izoh va ikki tugma", [["hero.title", "text", "Sarlavha"], ["hero.accent", "text", "Sarlavhaning rangli qismi"],
+    ["hero", "Bosh qism", "Sarlavha, izoh va ikki tugma", "", [["hero.title", "text", "Sarlavha"], ["hero.accent", "text", "Sarlavhaning rangli qismi"],
       ["hero.lead", "area", "Izoh"], ...button2("hero.primary", "Asosiy tugma"), ...button2("hero.secondary", "Ikkinchi tugma"),
       ["hero.note", "text", "Tugmalar ostidagi yozuv"]]],
-    ["Oldin / Keyin", "Surat ustidagi yozuvlar va uchta raqam", [["compare.show", "bool", "Bo‘limni ko‘rsatish"],
+    ["compare", "Oldin / Keyin", "Surat ustidagi yozuvlar va uchta raqam", "compare.show", [
       ["compare.beforeTitle", "text", "Chap yorliq"], ["compare.beforeNote", "text", "Chap yorliq izohi"],
       ["compare.afterTitle", "text", "O‘ng yorliq"], ["compare.afterNote", "text", "O‘ng yorliq izohi"],
-      ...many("compare.stats", 3, [["value", "text", "raqam"], ["label", "text", "raqam nomi"]])]],
-    ["Mijozlar qatori", "Sarlavha va kompaniya nomlari", [["trust.show", "bool", "Bo‘limni ko‘rsatish"], ["trust.title", "text", "Sarlavha"],
-      ["trust.names", "lines", "Kompaniyalar (har qatorda bitta)"]]],
-    ["Mobil ilova", "Telefonlar yonidagi matn", [["app.show", "bool", "Bo‘limni ko‘rsatish"], ["app.badge", "text", "Yorliq"],
+      ...many("compare.stats", 3, "raqam", [["value", "text", "Raqam"], ["label", "text", "Nomi"]])]],
+    ["trust", "Mijozlar qatori", "Faqat haqiqiy mijozlar nomini yozing", "trust.show", [["trust.title", "text", "Sarlavha"],
+      ["trust.names", "lines", "Kompaniyalar", "Har qatorda bitta kompaniya"]]],
+    ["app", "Mobil ilova", "Telefonlar yonidagi matn", "app.show", [["app.badge", "text", "Yorliq"],
       ["app.title", "text", "Sarlavha"], ["app.accent", "text", "Sarlavhaning rangli qismi"], ["app.lead", "area", "Izoh"],
-      ...button2("app.primary", "Asosiy tugma"), ...button2("app.secondary", "Ikkinchi tugma"), ["app.perks", "lines", "Afzalliklar (har qatorda bitta)"]]],
-    ["Ikki tomon", "Agent va menejer kartalari", [["sides.show", "bool", "Bo‘limni ko‘rsatish"], ["sides.eyebrow", "text", "Kichik sarlavha"],
+      ...button2("app.primary", "Asosiy tugma"), ...button2("app.secondary", "Ikkinchi tugma"),
+      ["app.perks", "lines", "Afzalliklar", "Har qatorda bitta afzallik"]]],
+    ["sides", "Ikki tomon", "Agent va menejer kartalari", "sides.show", [["sides.eyebrow", "text", "Kichik sarlavha"],
       ["sides.title", "text", "Sarlavha"], ["sides.lead", "area", "Izoh"],
-      ["sides.cards.0.title", "text", "1-karta nomi"], ["sides.cards.0.items", "lines", "1-karta bandlari (har qatorda bitta)"],
-      ["sides.cards.1.title", "text", "2-karta nomi"], ["sides.cards.1.items", "lines", "2-karta bandlari (har qatorda bitta)"]]],
-    ["Bosh panel ko‘rinishi", "Panel rasmi ustidagi matn", [["panel.show", "bool", "Bo‘limni ko‘rsatish"], ["panel.eyebrow", "text", "Kichik sarlavha"],
+      ...[0, 1].map(i => ["group", `${i + 1}-karta`, [[`sides.cards.${i}.title`, "text", "Karta nomi"],
+        [`sides.cards.${i}.items`, "lines", "Bandlar", "Har qatorda bitta band"]]])]],
+    ["panel", "Bosh panel ko‘rinishi", "Panel rasmi ustidagi matn", "panel.show", [["panel.eyebrow", "text", "Kichik sarlavha"],
       ["panel.title", "text", "Sarlavha"], ["panel.lead", "area", "Izoh"]]],
-    ["Imkoniyatlar", "Beshta karta", [["features.show", "bool", "Bo‘limni ko‘rsatish"], ["features.eyebrow", "text", "Kichik sarlavha"],
-      ["features.title", "text", "Sarlavha"], ...many("features.cards", 5, [["title", "text", "karta nomi"], ["text", "area", "karta matni"]])]],
-    ["Agentning bir kuni", "Besh qadamli vaqt chizig‘i", [["day.show", "bool", "Bo‘limni ko‘rsatish"], ["day.eyebrow", "text", "Kichik sarlavha"],
-      ["day.title", "text", "Sarlavha"], ...many("day.steps", 5, [["time", "text", "vaqt"], ["title", "text", "qadam nomi"], ["note", "text", "izoh"]])]],
-    ["Natijalar", "To‘rtta katta raqam", [["results.show", "bool", "Bo‘limni ko‘rsatish"],
-      ...many("results.items", 4, [["value", "text", "raqam"], ["name", "text", "nomi"], ["note", "text", "izoh"]])]],
-    ["Chaqiriq", "Sahifa oxiridagi blok", [["cta.show", "bool", "Bo‘limni ko‘rsatish"], ["cta.title", "text", "Sarlavha"], ["cta.lead", "area", "Izoh"],
-      ["cta.primary", "text", "Asosiy tugma (aloqa manziliga olib boradi)"], ["cta.secondary", "text", "Telegram tugmasi (Telegram kiritilganda chiqadi)"]]],
-    ["Aloqa", "Footer va tugmalar shu manzillarni ishlatadi", [["contact.place", "text", "Manzil"], ["contact.email", "text", "Email"],
-      ["contact.phone", "text", "Telefon"], ["contact.telegram", "text", "Telegram (@ belgisisiz)"]]],
-    ["Footer", "Pastki qism", [["footer.tagline", "text", "Logo ostidagi yozuv"], ["footer.copyright", "text", "Mualliflik yozuvi"],
-      ...[0, 1, 2].flatMap(i => [[`footer.columns.${i}.title`, "text", `${i + 1}-ustun nomi`],
-        [`footer.columns.${i}.links`, "links", `${i + 1}-ustun havolalari (har qatorda: Nom | manzil)`]])]],
+    ["features", "Imkoniyatlar", "Beshta karta", "features.show", [["features.eyebrow", "text", "Kichik sarlavha"],
+      ["features.title", "text", "Sarlavha"], ...many("features.cards", 5, "karta", [["title", "text", "Nomi"], ["text", "area", "Matni"]])]],
+    ["day", "Agentning bir kuni", "Besh qadamli vaqt chizig‘i", "day.show", [["day.eyebrow", "text", "Kichik sarlavha"],
+      ["day.title", "text", "Sarlavha"], ...many("day.steps", 5, "qadam", [["time", "text", "Vaqt"], ["title", "text", "Nomi"], ["note", "text", "Izoh"]])]],
+    ["results", "Natijalar", "To‘rtta katta raqam — faqat o‘lchangan natijalar", "results.show", [
+      ...many("results.items", 4, "raqam", [["value", "text", "Raqam"], ["name", "text", "Nomi"], ["note", "text", "Izoh"]])]],
+    ["cta", "Demo formasi", "Sahifa oxiridagi so‘rov formasi — doim ko‘rinadi", "", [["cta.title", "text", "Sarlavha"], ["cta.lead", "area", "Izoh"],
+      ["cta.primary", "text", "Yuborish tugmasi"], ["cta.secondary", "text", "Telegram havolasi matni", "Aloqa bo‘limida Telegram kiritilganda chiqadi"]]],
+    ["contact", "Aloqa", "Footer va tugmalar shu manzillarni ishlatadi", "", [["contact.place", "text", "Manzil"], ["contact.email", "text", "Email"],
+      ["contact.phone", "text", "Telefon"], ["contact.telegram", "text", "Telegram", "@ belgisisiz, masalan rasta_ai"]]],
+    ["footer", "Footer", "Pastki qism", "", [["footer.tagline", "text", "Logo ostidagi yozuv"], ["footer.copyright", "text", "Mualliflik yozuvi"],
+      ...[0, 1, 2].map(i => ["group", `${i + 1}-ustun`, [[`footer.columns.${i}.title`, "text", "Ustun nomi"],
+        [`footer.columns.${i}.links`, "links", "Havolalar"]]])]],
   ];
   const at = (source, path) => path.split(".").reduce((value, key) => value?.[key], source);
   function place(target, path, value) {
     const keys = path.split(".");
     keys.slice(0, -1).reduce((node, key, i) => node[key] ??= /^\d+$/.test(keys[i + 1]) ? [] : {}, target)[keys.at(-1)] = value;
   }
-  const siteInput = (content, [path, type, label]) => {
+  const LINK_LIMIT = 12;
+  const linkRow = (item = {label: "", href: ""}) => `<div class="site-link-row">
+    <input class="input" data-key="label" maxlength="80" placeholder="Nomi" aria-label="Havola nomi" value="${esc(item.label)}">
+    <input class="input" data-key="href" maxlength="300" placeholder="#bo‘lim, /sahifa yoki https://…" aria-label="Havola manzili" value="${esc(item.href)}">
+    <button class="iconbtn" type="button" data-remove-link aria-label="Havolani o‘chirish" title="O‘chirish">${icon("trash")}</button></div>`;
+  const hint = text => text ? `<small class="site-hint">${text}</small>` : "";
+  const siteInput = (content, item) => {
+    if (item[0] === "group") return `<fieldset class="site-group"><legend>${item[1]}</legend>
+      <div class="site-fields">${item[2].map(child => siteInput(content, child)).join("")}</div></fieldset>`;
+    const [path, type, label, note = ""] = item;
     const value = at(content, path);
-    if (type === "bool") return `<label class="check-field field site-wide"><input type="checkbox" data-path="${path}" data-type="bool"${value ? " checked" : ""}><span>${label}</span></label>`;
-    if (type === "text") return `<label class="field"><span>${label}</span><input class="input" data-path="${path}" data-type="text" maxlength="600" value="${esc(value)}"></label>`;
-    const text = type === "links" ? value.map(item => `${item.label} | ${item.href}`).join("\n") : type === "lines" ? value.join("\n") : value;
-    return `<label class="field site-wide"><span>${label}</span><textarea class="input" data-path="${path}" data-type="${type}" rows="${type === "area" ? 3 : Math.max(3, text.split("\n").length + 1)}" maxlength="${type === "area" ? 600 : 6000}">${esc(text)}</textarea></label>`;
+    if (type === "text") return `<label class="field"><span>${label}</span><input class="input" data-path="${path}" data-type="text" maxlength="600" value="${esc(value)}">${hint(note)}</label>`;
+    if (type === "links") return `<div class="field site-wide site-links" data-path="${path}" data-type="links"><span>${label}</span>
+      <div class="site-link-rows">${value.map(linkRow).join("")}</div>
+      <button class="btn ghost site-add" type="button" data-add-link>${icon("plus")}Havola qo‘shish</button>
+      ${hint("Manzil # (sahifa bo‘limi), / (ichki sahifa), https://, mailto: yoki tel: bilan boshlanadi.")}</div>`;
+    const text = type === "lines" ? value.join("\n") : value;
+    return `<label class="field site-wide"><span>${label}</span><textarea class="input" data-path="${path}" data-type="${type}" rows="${type === "area" ? 3 : Math.max(3, text.split("\n").length + 1)}" maxlength="${type === "area" ? 600 : 6000}">${esc(text)}</textarea>${hint(note)}</label>`;
   };
+  const showSwitch = (content, path) => path ? `<label class="site-switch" title="Bo‘limni tashqi sahifada ko‘rsatish">
+    <input type="checkbox" data-path="${path}" data-type="bool"${at(content, path) ? " checked" : ""}><i aria-hidden="true"></i>
+    <em data-on="Ko‘rinadi" data-off="Yashirin"></em></label>` : "";
+  // Landingdagi formadan kelgan demo so'rovlari: yangilari tepada ajralib turadi.
+  const demoRequests = ({ requests, new: fresh }) => `<section class="card site-demo" aria-labelledby="demo-title">
+    <header><span class="metric-icon ${fresh ? "amber" : "green"}">${icon("users")}</span>
+      <div><h2 id="demo-title">Demo so‘rovlari</h2><p>${fresh ? `${count(fresh)} ta yangi so‘rov` : "Yangi so‘rov yo‘q"} · landingdagi formadan</p></div></header>
+    ${requests.length ? `<ul class="site-demo-list">${requests.map(item => `<li class="${item.handled ? "done" : "new"}">
+      <div><strong>${esc(item.name)}${item.company ? ` <small>· ${esc(item.company)}</small>` : ""}</strong>
+        <a href="tel:${esc(item.phone.replace(/[^+\d]/g, ""))}">${esc(item.phone)}</a>
+        ${item.message ? `<p>${esc(item.message)}</p>` : ""}</div>
+      <time>${rastaDate(item.created)}</time>
+      <button class="btn${item.handled ? " ghost" : ""}" type="button" data-demo="${item.id}" data-handled="${item.handled ? 1 : 0}">
+        ${icon(item.handled ? "refresh" : "check")}${item.handled ? "Yangi deb belgilash" : "Bog‘lanildi"}</button></li>`).join("")}</ul>`
+      : `<p class="site-demo-empty">Hali so‘rov kelmagan. Mehmon landingdagi “Demo so‘rash” formasini to‘ldirsa, shu yerda ko‘rinadi.</p>`}
+  </section>`;
   async function site() {
     heading("Landing sahifa", "Tashqi sahifadagi matnlar, tugmalar, mijozlar ro‘yxati va aloqa ma’lumotlari.",
-      link("/landing", "Sahifani ko‘rish", false, "eye") + button("site-reset", "Standart holat", "refresh", false) + button("site-save", "Saqlash", "check"));
-    const { content: saved } = await rastaJson("/api/landing");
+      `<a class="btn" href="/landing" target="_blank" rel="noopener">${icon("eye")}Sahifani ko‘rish</a>`
+      + button("site-reset", "Standart holat", "refresh", false) + button("site-save", "Saqlash", "check"));
+    const [{ content: saved }, demo] = await Promise.all([rastaJson("/api/landing"), rastaJson("/api/demo-requests")]);
     const content = mergeContent(saved);
-    body.innerHTML = `<p class="site-state">${saved ? "Sahifada siz saqlagan matnlar ko‘rsatilmoqda." : "Hozir standart matnlar ko‘rsatilmoqda — hali hech narsa o‘zgartirilmagan."}
+    body.innerHTML = demoRequests(demo) + `<p class="site-state">${saved ? "Sahifada siz saqlagan matnlar ko‘rsatilmoqda." : "Hozir standart matnlar ko‘rsatilmoqda — hali hech narsa o‘zgartirilmagan."}
         Bo‘sh qoldirilgan tugma yoki yozuv sahifada chiqmaydi.</p>
-      <form id="site-form" class="site-form">${siteForm.map(([title, note, fields], i) => `<details class="card site-section"${i < 2 ? " open" : ""}>
-        <summary><span><strong>${title}</strong><small>${note}</small></span>${icon("chevron")}</summary>
-        <div class="site-fields">${fields.map(item => siteInput(content, item)).join("")}</div></details>`).join("")}
-        <div class="err" id="site-error" role="alert"></div></form>`;
+      <div class="site-layout">
+        <nav class="card site-nav" aria-label="Bo‘limlar">${siteForm.map(([id, title, , show]) =>
+          `<a href="#site-${id}" data-section="${id}"><i class="site-dot${show && !at(content, show) ? " off" : ""}" aria-hidden="true"></i>
+            <span>${title}</span><b class="site-changed" hidden>o‘zgargan</b></a>`).join("")}</nav>
+        <form id="site-form" class="site-form" novalidate>${siteForm.map(([id, title, note, show, fields], i) =>
+          `<details class="card site-section${show && !at(content, show) ? " is-hidden" : ""}" id="site-${id}"${i < 2 ? " open" : ""}>
+          <summary><span><strong>${title}</strong><small>${note}</small></span>${showSwitch(content, show)}${icon("chevron")}</summary>
+          <div class="site-fields">${fields.map(item => siteInput(content, item)).join("")}</div></details>`).join("")}
+          <div class="err" id="site-error" role="alert"></div></form>
+      </div>
+      <div class="site-bar" id="site-bar" hidden><span>${icon("info")}Saqlanmagan o‘zgarishlar bor</span>
+        <button class="btn" type="button" id="site-undo">Bekor qilish</button>
+        <button class="btn primary" type="button" id="site-save-bar">${icon("check")}Saqlash</button></div>`;
+
+    const form = $("site-form");
+    const linkValue = box => [...box.querySelectorAll(".site-link-row")].map(row => ({
+      label: row.querySelector('[data-key="label"]').value.trim(), href: row.querySelector('[data-key="href"]').value.trim()}))
+      .filter(item => item.label || item.href);
+    const valueOf = input => {
+      const type = input.dataset.type;
+      if (type === "bool") return input.checked;
+      if (type === "links") return linkValue(input).map(item => ({label: item.label, href: item.href || "#"}));
+      if (type === "lines") return input.value.split("\n").map(line => line.trim()).filter(Boolean);
+      return input.value.trim();
+    };
     const collect = () => {
       const next = {};
-      body.querySelectorAll("[data-path]").forEach(input => {
-        const type = input.dataset.type, lines = () => input.value.split("\n").map(line => line.trim()).filter(Boolean);
-        place(next, input.dataset.path, type === "bool" ? input.checked : type === "lines" ? lines()
-          : type === "links" ? lines().map(line => { const [label, ...rest] = line.split("|"); return {label: label.trim(), href: rest.join("|").trim() || "#"}; })
-          : input.value.trim());
-      });
+      form.querySelectorAll("[data-path]").forEach(input => place(next, input.dataset.path, valueOf(input)));
       return next;
     };
-    $("site-save").onclick = async event => {
+    const snapshot = section => JSON.stringify([...section.querySelectorAll("[data-path]")].map(valueOf));
+    const initial = new Map([...form.querySelectorAll(".site-section")].map(section => [section.id, snapshot(section)]));
+    let dirty = false;
+    // Bo'limlar ro'yxatidagi belgilar va pastki panel: nima o'zgargani doim ko'rinib turadi.
+    const refresh = () => {
+      dirty = false;
+      form.querySelectorAll(".site-section").forEach(section => {
+        const changed = snapshot(section) !== initial.get(section.id);
+        dirty ||= changed;
+        const entry = body.querySelector(`[data-section="${section.id.slice(5)}"]`);
+        entry.querySelector(".site-changed").hidden = !changed;
+        const toggle = section.querySelector(".site-switch input");
+        if (toggle) {
+          section.classList.toggle("is-hidden", !toggle.checked);
+          entry.querySelector(".site-dot").classList.toggle("off", !toggle.checked);
+        }
+      });
+      $("site-bar").hidden = !dirty;
+      $("site-save").disabled = !dirty;
+    };
+    // Havola manzillari tashqi sahifadagi bilan bir xil qoida bo'yicha tekshiriladi.
+    const checkLinks = () => {
+      let bad = 0;
+      form.querySelectorAll('.site-link-row [data-key="href"]').forEach(input => {
+        const wrong = Boolean(input.value.trim()) && safeHref(input.value.trim()) === "#";
+        input.toggleAttribute("aria-invalid", wrong);
+        bad += wrong;
+      });
+      return bad;
+    };
+    form.addEventListener("input", () => { checkLinks(); refresh(); });
+    form.addEventListener("change", refresh);
+    form.addEventListener("click", event => {
+      const toggle = event.target.closest(".site-switch");
+      if (toggle) {
+        // Kalit sarlavha ichida: bosilganda bo'lim ochilib-yopilmasin, faqat kalit o'zgarsin.
+        event.preventDefault();
+        const input = toggle.querySelector("input");
+        input.checked = !input.checked;
+        refresh();
+        return;
+      }
+      const add = event.target.closest("[data-add-link]");
+      if (add) {
+        const rows = add.parentElement.querySelector(".site-link-rows");
+        if (rows.children.length >= LINK_LIMIT) return toast(`Ko‘pi bilan ${LINK_LIMIT} ta havola.`);
+        rows.insertAdjacentHTML("beforeend", linkRow());
+        rows.lastElementChild.querySelector("input").focus();
+        refresh();
+      }
+      const remove = event.target.closest("[data-remove-link]");
+      if (remove) { remove.parentElement.remove(); checkLinks(); refresh(); }
+    });
+    body.querySelector(".site-nav").addEventListener("click", event => {
+      const entry = event.target.closest("[data-section]");
+      if (!entry) return;
+      event.preventDefault();
+      const section = $("site-" + entry.dataset.section);
+      section.open = true;
+      section.scrollIntoView({behavior: "smooth", block: "start"});
+    });
+    window.onbeforeunload = event => { if (dirty) event.preventDefault(); };
+
+    const save = async event => {
       const control = event.currentTarget;
-      control.disabled = true;
       $("site-error").textContent = "";
+      if (checkLinks()) {
+        $("site-error").textContent = "Ba’zi havola manzillari noto‘g‘ri — ular qizil bilan belgilangan.";
+        form.querySelector("[aria-invalid]").closest(".site-section").open = true;
+        form.querySelector("[aria-invalid]").focus();
+        return;
+      }
+      control.disabled = true;
       try {
         await rastaJson("/api/landing", "PUT", collect());
+        dirty = false;
         toast("Saqlandi. Tashqi sahifa yangilandi.");
         await render(site);
       } catch (error) { $("site-error").textContent = error.message; control.disabled = false; }
     };
+    const bindDemo = () => body.querySelector(".site-demo").onclick = async event => {
+      const control = event.target.closest("[data-demo]");
+      if (!control) return;
+      control.disabled = true;
+      try {
+        await rastaJson(`/api/demo-requests/${control.dataset.demo}`, "PATCH", { handled: control.dataset.handled !== "1" });
+        body.querySelector(".site-demo").outerHTML = demoRequests(await rastaJson("/api/demo-requests"));
+        bindDemo();
+      } catch (error) { toast(error.message); control.disabled = false; }
+    };
+    bindDemo();
+    $("site-save").onclick = save;
+    $("site-save-bar").onclick = save;
+    $("site-undo").onclick = () => { dirty = false; render(site); };
     $("site-reset").onclick = () => openEditor("Standart holatga qaytarish",
       "<p>Siz saqlagan hamma matn o‘chiriladi va tashqi sahifa boshlang‘ich matnlarga qaytadi.</p>", async () => {
         await rastaJson("/api/landing", "DELETE");
+        dirty = false;
         await render(site);
       });
+    refresh();
   }
 
   rastaSession.then(value => {

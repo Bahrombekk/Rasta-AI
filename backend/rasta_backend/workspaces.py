@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+import hashlib
 import json
 import time
 from uuid import uuid4
@@ -11,6 +12,8 @@ from .database import INTEGRITY_ERRORS
 from .field import FieldOperations
 
 TASHKENT = timezone(timedelta(hours=5))
+DEMO_CLIENT_LIMIT = 3            # bitta manzildan soatiga demo so'rovlari
+DEMO_DAILY_LIMIT = 200           # sutkasiga jami demo so'rovlari
 SHELF_REPORTS = 1000          # javon kesimi (brend, mahsulot) uchun o'qiladigan so'nggi auditlar soni
 
 
@@ -67,6 +70,7 @@ class Workspaces:
         database.migrate("003_field", field_visit_column=True)
         database.migrate("004_query_indexes")
         database.migrate("006_site_content")
+        database.migrate("007_demo_requests")
         if database.postgres:
             database.migrate("005_tenant_constraints")
         self.field = FieldOperations(self.db)
@@ -120,6 +124,32 @@ class Workspaces:
             if value is not None:
                 db.execute("INSERT INTO site_content(name,value,updated,updated_by) VALUES(?,?,?,?)",
                            (name, json.dumps(value, ensure_ascii=False), int(time.time()), actor_id))
+
+    def add_demo_request(self, name, company, phone, message, client):
+        """Landingdagi demo so'rovi. Spamga qarshi: bitta manzildan soatiga 3 ta, hammasi bo'lib sutkasiga 200 ta."""
+        now = int(time.time())
+        client = hashlib.sha256(client.encode()).hexdigest()[:16]   # IP o'zi saqlanmaydi
+        with self.db() as db:
+            db.write_lock()
+            recent = db.execute("SELECT COUNT(*) AS n FROM demo_requests WHERE client=? AND created>?",
+                                (client, now - 3600)).fetchone()["n"]
+            total = db.execute("SELECT COUNT(*) AS n FROM demo_requests WHERE created>?", (now - 86400,)).fetchone()["n"]
+            if recent >= DEMO_CLIENT_LIMIT or total >= DEMO_DAILY_LIMIT:
+                raise PermissionError("So‘rovlar ko‘payib ketdi. Birozdan keyin qayta urinib ko‘ring.")
+            db.execute("INSERT INTO demo_requests(name,company,phone,message,client,created) VALUES(?,?,?,?,?,?)",
+                       (name, company, phone, message, client, now))
+
+    def demo_requests(self, limit=100):
+        with self.db() as db:
+            rows = db.execute("SELECT id,name,company,phone,message,created,handled FROM demo_requests "
+                              "ORDER BY created DESC, id DESC LIMIT ?", (limit,)).fetchall()
+            new = db.execute("SELECT COUNT(*) AS n FROM demo_requests WHERE handled=0").fetchone()["n"]
+        return {"requests": [{**dict(row), "handled": bool(row["handled"])} for row in rows], "new": new}
+
+    def mark_demo_request(self, request_id, handled):
+        with self.db() as db:
+            if db.execute("UPDATE demo_requests SET handled=? WHERE id=?", (int(handled), request_id)).rowcount == 0:
+                raise KeyError(request_id)
 
     @staticmethod
     def _platform_event(db, actor_id, org_id, action, subject):

@@ -258,3 +258,33 @@ def test_landing_content_is_public_to_read_and_only_super_admin_edits(tmp_path, 
         assert root.delete("/api/landing", headers=HEADERS).json() == {"content": None}
         assert guest.get("/api/landing").json() == {"content": None}
 
+
+
+def test_demo_requests_are_public_to_send_and_only_super_admin_reads(tmp_path, monkeypatch, workspace_database):
+    accounts = Accounts(workspace_database)
+    accounts.create("root-admin", INITIAL, "super_admin")
+    accounts.create("legacy-admin", INITIAL)
+    spaces = Workspaces(accounts)
+    monkeypatch.setattr(web.State, "pipe", FakePipe())
+    monkeypatch.setattr(web.State, "images_dir", tmp_path / "images")
+    app = web.create_app(Config({"catalog": {"path": ":memory:"}}), accounts=accounts, workspaces=spaces)
+    ask = {"name": "Aziz", "company": "Demo MChJ", "phone": "+998 90 123-45-67", "message": "Javon auditi kerak"}
+    with TestClient(app) as guest, TestClient(app) as root, TestClient(app) as admin:
+        assert guest.post("/api/demo-requests", json=ask).status_code == 403            # X-Rasta-Request majburiy
+        assert guest.post("/api/demo-requests", headers=HEADERS, json={**ask, "phone": "abc"}).status_code == 422
+        assert guest.post("/api/demo-requests", headers=HEADERS, json=ask).status_code == 201
+        # Tuzoq maydoni to'ldirilsa (bot) — javob odatdagidek, lekin saqlanmaydi.
+        assert guest.post("/api/demo-requests", headers=HEADERS, json={**ask, "website": "spam"}).status_code == 201
+        assert guest.get("/api/demo-requests").status_code == 401
+        assert login(admin, "legacy-admin").status_code == 200
+        assert admin.get("/api/demo-requests").status_code == 403
+        assert login(root, "root-admin").status_code == 200
+        listed = root.get("/api/demo-requests").json()
+        assert listed["new"] == 1 and len(listed["requests"]) == 1
+        first = listed["requests"][0]
+        assert {key: first[key] for key in ask} == ask and first["handled"] is False and "client" not in first
+        assert root.patch(f"/api/demo-requests/{first['id']}", headers=HEADERS, json={"handled": True}).status_code == 200
+        assert root.get("/api/demo-requests").json()["new"] == 0
+        assert root.patch("/api/demo-requests/999999", headers=HEADERS, json={"handled": True}).status_code == 404
+        # Bitta manzildan soatiga 3 ta: keyingilari 429.
+        assert [guest.post("/api/demo-requests", headers=HEADERS, json=ask).status_code for _ in range(3)] == [201, 201, 429]

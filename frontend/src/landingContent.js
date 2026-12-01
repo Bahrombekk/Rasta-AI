@@ -4,60 +4,61 @@ const link = (label, href) => ({ label, href });
 
 export const DEFAULTS = {
   nav: {
-    links: [link("Mahsulot", "#mahsulot"), link("Yechimlar", "#yechimlar"), link("Tariflar", "#demo"), link("Blog", "#demo")],
+    links: [link("Mahsulot", "#mahsulot"), link("Yechimlar", "#yechimlar"), link("Imkoniyatlar", "#imkoniyatlar"), link("Demo", "#demo")],
     login: "Kirish", demo: "Demo so‘rash",
   },
   hero: {
     title: "Javoningizda nima bo‘layotganini", accent: "soniyalarda ko‘ring",
     lead: "Agent javonni suratga oladi — Rasta AI mahsulotlarni taniydi, raqobatchilar ulushini hisoblaydi va bo‘sh joylarni belgilaydi. Siz esa faqat qaror qabul qilasiz.",
-    primary: link("Bepul sinab ko‘rish", "#demo"), secondary: link("2 daqiqalik video", "#mahsulot"),
-    note: "Kredit karta talab qilinmaydi · 30 kun bepul · O‘rnatish 1 kunda",
+    primary: link("Bepul sinab ko‘rish", "#demo"), secondary: link("Natijani ko‘rish", "#mahsulot"),
+    note: "Yangi mahsulot uchun bitta rasm yetarli · Har bir kompaniya ma’lumotlari alohida saqlanadi",
   },
   compare: {
     show: true, beforeTitle: "Oldin", beforeNote: "Qo‘lda: 25 daqiqa, xatolar bilan",
-    afterTitle: "Keyin · Rasta AI", afterNote: "3 soniya, 97% aniqlik",
+    afterTitle: "Keyin · Rasta AI", afterNote: "Bir necha soniya · real javonda 98,6% aniqlik",
     stats: [{ value: "152", label: "mahsulot" }, { value: "30", label: "mahsulot turi" }, { value: "4", label: "qator" }],
   },
   trust: {
-    show: true, title: "Ichimlik, sut va konditer mahsulotlari ishlab chiqaruvchilari tanlovi",
-    names: ["Sharq Ichimliklari", "Oltin Vodiy", "Toza Sut", "Yashil Bog‘", "Nur Konditer", "Bahor Foods"],
+    // Haqiqiy mijozlar super admin panelida kiritilib, shu blok o'sha yerda yoqiladi.
+    show: false, title: "Rasta AI’dan foydalanayotgan kompaniyalar",
+    names: ["Kompaniya nomi"],
   },
   app: {
     show: true, badge: "Savdo agentlari va merchandayzerlar uchun", title: "Agent suratga oladi.", accent: "Menejer darhol ko‘radi.",
-    lead: "Rasta AI mobil ilovasi agentning butun kunini bitta joyga yig‘adi: marshrut, tashriflar, javon rasmi va tovar topshirish. Hisobot esa o‘zi tayyor bo‘ladi.",
+    lead: "Rasta AI telefonda ilova o‘rnatmasdan, brauzerda ishlaydi va agentning ishini bitta joyga yig‘adi: tashriflar, topshiriqlar, javon rasmi va tovar topshirish. Hisobot esa o‘zi tayyor bo‘ladi.",
     primary: link("Ilovani sinab ko‘rish", "/login"), secondary: link("Demo so‘rash", "#demo"),
-    perks: ["Internetsiz ishlaydi", "Rasm sifatini tekshiradi", "GPS bilan tasdiqlaydi"],
+    perks: ["Ilova o‘rnatish shart emas", "Rasm yuborilgach natija darhol", "Tovar topshirish qaydi"],
   },
   sides: {
     show: true, eyebrow: "Kimga nima beradi", title: "Bir ilova — ikki tomon uchun foyda",
     lead: "Agent ortiqcha qog‘ozbozlikdan qutuladi, menejer esa taxmin emas, aniq raqamlar bilan ishlaydi.",
     cards: [
-      { title: "Agent uchun", items: ["Kunlik marshrut va do‘konlar ro‘yxati", "Bir tugma bilan suratga olish — qolganini AI qiladi",
-        "Internet bo‘lmasa ham ish to‘xtamaydi", "Admin izohi va qaytarilgan hisobotlar shu yerda"] },
-      { title: "Menejer uchun", items: ["Har bir tashrif — rasm, vaqt va GPS bilan", "Javondagi ulush va bo‘sh joylar avtomatik",
+      { title: "Agent uchun", items: ["Biriktirilgan do‘konlar va topshiriqlar ro‘yxati", "Bir tugma bilan suratga olish — qolganini AI qiladi",
+        "Topshirilgan tovarni tashrif ichida qayd etish", "Admin izohi va qaytarilgan hisobotlar shu yerda"] },
+      { title: "Menejer uchun", items: ["Har bir tashrif — rasm, vaqt va izoh bilan", "Javondagi ulush va bo‘sh joylar avtomatik",
         "Hisobotni bir bosishda tasdiqlash yoki qaytarish", "Agentlar reytingi va muddati o‘tgan topshiriqlar"] },
     ],
   },
   panel: {
     show: true, eyebrow: "Menejer uchun", title: "Bitta panel — barcha savdo nuqtalari",
-    lead: "Har kuni ertalab qaysi do‘konga e’tibor kerakligini, qaysi agent qayerda ekanini va brendingiz javonda qanday turganini biling.",
+    lead: "Har kuni ertalab qaysi do‘konga e’tibor kerakligini, qaysi agent qaysi do‘konga borganini va brendingiz javonda qanday turganini biling.",
   },
   features: {
     show: true, eyebrow: "Imkoniyatlar", title: "Qo‘lda qilinadigan ishni AI bajaradi",
     cards: [
       { title: "Mahsulotni bir qarashda taniydi", text: "Har bir mahsulot katalogingiz bilan solishtiriladi. Yangi mahsulot qo‘shish uchun bitta rasm kifoya — modelni qayta o‘rgatish yoki kutish shart emas." },
-      { title: "Bo‘sh joyni o‘z vaqtida", text: "Tugagan mahsulot haqida darhol xabar oling — sotuv yo‘qolishidan oldin." },
-      { title: "Agentlar qayerda", text: "Tashrif, topshiriq va yetkazilgan tovar — xaritada, real vaqtda." },
+      { title: "Bo‘sh joyni o‘z vaqtida", text: "Tugagan mahsulot va bo‘sh qolgan joy har bir tahlilda belgilanadi — sotuv yo‘qolishidan oldin." },
+      { title: "Tashriflar nazorati", text: "Kim qaysi do‘konga borgani, qaysi topshiriq bajarilgani va qancha tovar topshirilgani — bitta ro‘yxatda." },
       { title: "Bir bosishda tasdiqlash", text: "Menejer hisobotni ko‘radi va tasdiqlaydi yoki izoh bilan qaytaradi." },
-      { title: "Internetsiz ham ishlaydi", text: "Podvaldagi do‘konda ham agent ishini to‘xtatmaydi." },
+      { title: "Noma’lum mahsulotlarni guruhlaydi", text: "Katalogda yo‘q mahsulotlar o‘xshashligi bo‘yicha guruhlanadi — bitta bosishda katalogga qo‘shasiz." },
     ],
   },
   day: {
-    show: true, eyebrow: "Real vaqt", title: "Agentning bir kuni — Rasta bilan",
+    show: true, eyebrow: "Bir tashrif misolida", title: "Agentning bir kuni — Rasta bilan",
     steps: [
-      { time: "09:00", title: "Marshrut tayyor", note: "5 ta do‘kon, 18 km" },
-      { time: "10:12", title: "Do‘konga keldi", note: "GPS: 18 m" },
-      { time: "10:14", title: "Javon suratga olindi", note: "sifat: yaxshi" },
+      { time: "09:00", title: "Topshiriqlar tayyor", note: "3 ta do‘kon biriktirilgan" },
+      { time: "10:12", title: "Tashrif boshlandi", note: "Yunusobod do‘koni" },
+      { time: "10:14", title: "Javon suratga olindi", note: "zona belgilandi" },
       { time: "10:14", title: "AI natija", note: "65 mahsulot · 3 bo‘sh joy" },
       { time: "10:31", title: "Menejer tasdiqladi", note: "izoh: “Bliss qo‘shilsin”" },
     ],
@@ -65,8 +66,9 @@ export const DEFAULTS = {
   results: {
     show: true,
     items: [
-      { value: "5×", name: "tezroq audit", note: "qo‘lda tekshiruvga nisbatan" }, { value: "97%", name: "aniqlik", note: "mahsulotni tanishda" },
-      { value: "−40%", name: "bo‘sh joylar", note: "pilotning birinchi oyida" }, { value: "1 kun", name: "ishga tushirish", note: "katalog va agentlar bilan" },
+      // Faqat o'lchangan raqamlar (BENCHMARK.md: real javon sinovi va RTX 5090 dagi tezlik).
+      { value: "98,6%", name: "SKU aniqligi", note: "real javon sinovida" }, { value: "~1 s", name: "tahlil vaqti", note: "170 tagacha mahsulotli javon, GPU" },
+      { value: "94%", name: "bo‘sh qatorlar topildi", note: "butunlay bo‘sh javon qatorlari" }, { value: "1 rasm", name: "yangi mahsulot uchun", note: "modelni qayta o‘qitmasdan" },
     ],
   },
   cta: {
@@ -78,9 +80,9 @@ export const DEFAULTS = {
   footer: {
     tagline: "Savdo nuqtalari uchun AI", copyright: "© 2026 Rasta AI. Barcha huquqlar himoyalangan.",
     columns: [
-      { title: "Mahsulot", links: [link("Javon tahlili", "#mahsulot"), link("Tashriflar", "#ilova"), link("Hisobotlar", "#panel"), link("Mobil ilova", "#ilova")] },
-      { title: "Kompaniya", links: [link("Biz haqimizda", "#yechimlar"), link("Blog", "#demo"), link("Vakansiyalar", "#demo"), link("Aloqa", "#demo")] },
-      { title: "Yordam", links: [link("Hujjatlar", "#demo"), link("Integratsiya", "#demo"), link("Maxfiylik", "#demo"), link("Shartlar", "#demo")] },
+      { title: "Mahsulot", links: [link("Javon tahlili", "#mahsulot"), link("Tashriflar", "#ilova"), link("Hisobotlar", "#panel"), link("Imkoniyatlar", "#imkoniyatlar")] },
+      { title: "Kompaniya", links: [link("Kimlar uchun", "#yechimlar"), link("Aloqa", "#demo")] },
+      { title: "Yordam", links: [link("Tizimga kirish", "/login"), link("Demo so‘rash", "#demo")] },
     ],
   },
 };

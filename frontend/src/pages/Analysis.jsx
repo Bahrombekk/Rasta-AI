@@ -33,7 +33,7 @@ export default function Analysis() {
             </div>
           </div>
           <aside className="card capture-guide">
-            <img src="/static/login-shelf.webp" alt="" width="300" height="150" />
+            <img src="/static/landing/shelf-800.webp" alt="" width="300" height="150" />
             <div><h2>Suratga olish bo‘yicha tavsiyalar</h2><ul><li>Javonni old tomondan suratga oling.</li><li>Yorug‘lik aksini kamaytiring.</li><li>Bir nechta javon bo‘lsa, keraklisini zona bilan belgilang.</li></ul></div>
           </aside>
         </section>

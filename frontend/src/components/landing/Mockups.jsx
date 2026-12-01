@@ -22,7 +22,7 @@ export function Phones() {
       <div className="l-ph-camera">
         <ShelfPhoto />
         <i className="c tl" /><i className="c tr" /><i className="c bl" /><i className="c br" />
-        <span className="l-ph-chip green"><LIcon name="check" />Rasm sifati: yaxshi</span>
+        <span className="l-ph-chip green"><LIcon name="check" />Zona: butun javon</span>
       </div>
       <p className="l-ph-hint">Javonni to‘liq kadrga oling</p>
       <div className="l-ph-shutter"><span className="l-ph-btn"><LIcon name="image" /></span>
@@ -48,16 +48,16 @@ export function Phones() {
 
     <Phone className="right">
       <div className="l-ph-head"><b>Bugun<small>Shanba, 28-noyabr</small></b>
-        <span className="l-ph-btn"><LIcon name="bell" /></span></div>
+</div>
       <div className="l-ph-note"><LIcon name="alert" /><span><b>1 ta hisobot qaytarildi</b>Admin izohini ko‘ring</span></div>
       <div className="l-ph-progress">
         <i className="l-ring" style={{ "--v": 60 }}><b>3/5</b></i>
-        <span><b>Kunlik marshrut</b>5 ta do‘kon · 18 km</span>
+        <span><b>Bugungi do‘konlar</b>5 tadan 3 tasi bajarildi</span>
       </div>
       <div className="l-ph-list">
         <div><i className="done"><LIcon name="check" /></i><span><b>Chilonzor do‘koni</b>09:20 · tasdiqlandi</span></div>
         <div><i className="done"><LIcon name="check" /></i><span><b>Yunusobod do‘koni</b>10:14 · yuborildi</span></div>
-        <div><i><LIcon name="pin" /></i><span><b>Sergeli do‘koni</b>Navbatdagi · 2,4 km</span></div>
+        <div><i><LIcon name="pin" /></i><span><b>Sergeli do‘koni</b>Navbatdagi · fotoaudit</span></div>
       </div>
       <div className="l-ph-cta"><LIcon name="camera" />Tashrifni boshlash</div>
       <div className="l-ph-nav"><span className="on"><LIcon name="home" /></span><span><LIcon name="route" /></span>
@@ -73,14 +73,14 @@ const KPIS = [
   ["report", "Auditlar", "128", "+12%", "green", "2,14 6,12 10,13 14,9 18,10 22,6 26,7 30,3"],
   ["box", "Mahsulotlar", "4 962", "+8%", "blue", "2,13 6,11 10,12 14,8 18,9 22,7 26,5 30,4"],
   ["target", "Tanish aniqligi", "97,4%", "+0,6", "teal", "2,10 6,9 10,10 14,8 18,8 22,6 26,6 30,5"],
-  ["alert", "Bo‘sh joylar", "24", "−40%", "amber", "2,4 6,6 10,5 14,8 18,9 22,11 26,12 30,13"],
+  ["alert", "Bo‘sh joylar", "24", "−5", "amber", "2,4 6,6 10,5 14,8 18,9 22,11 26,12 30,13"],
   ["users", "Faol agentlar", "5 / 6", "bugun", "violet", "2,9 6,8 10,9 14,7 18,8 22,7 26,6 30,6"],
   ["refresh", "Qaytarilgan", "7", "−3", "red", "2,5 6,7 10,6 14,9 18,8 22,11 26,10 30,12"],
 ];
 const MENU = [["chart", "Bosh panel"], ["scan", "Javon tahlili"], ["report", "Hisobotlar"], ["visit", "Tashriflar"],
   ["store", "Do‘konlar"], ["box", "Katalog"], ["users", "Xodimlar"]];
 const BARS = [28, 34, 31, 40, 44, 41, 52, 57, 55, 66, 72, 70, 84, 96];
-const LEGEND = [["Bliss", "31%", "signal"], ["Dena", "24%", "blue"], ["Rooda", "18%", "violet"], ["Boshqalar", "27%", "muted"]];
+const LEGEND = [["Bliss", "31%", "signal"], ["Dena", "24%", "blue"], ["Micco", "18%", "violet"], ["Boshqalar", "27%", "muted"]];
 const FOOT = [["store", "Diqqat talab do‘kon", "Sergeli do‘koni"], ["clock", "Tekshiruv navbati", "4 ta hisobot"],
   ["users", "Eng faol agent", "Aziz K."]];
 
@@ -91,14 +91,14 @@ export function Dashboard() {
     <div className="l-dash"><div className="l-dash-in">
       <aside className="l-dash-side">
         <div className="l-dash-logo"><span className="l-mark"><LIcon name="scan" /></span><b>Rasta AI</b></div>
-        <div className="l-dash-org"><LIcon name="building" />Bahor Foods</div>
+        <div className="l-dash-org"><LIcon name="building" />Demo korxona</div>
         {MENU.map(([icon, label], i) => <div className={i ? "l-dash-link" : "l-dash-link on"} key={label}>
           <LIcon name={icon} />{label}</div>)}
       </aside>
       <div className="l-dash-main">
         <div className="l-dash-top"><span>Bosh sahifa / <b>Bosh panel</b></span>
           <span className="l-dash-search"><LIcon name="search" />Do‘kon, agent yoki mahsulot</span>
-          <i><LIcon name="bell" /></i><i className="avatar">AK</i></div>
+          <i className="avatar">AK</i></div>
         <div className="l-dash-title"><div><small>Xayrli tong</small><b>Savdo nuqtalari bo‘yicha umumiy holat</b></div>
           <span className="l-dash-btn"><LIcon name="calendar" />Oxirgi 30 kun</span>
           <span className="l-dash-btn"><LIcon name="download" />Hisobot</span>

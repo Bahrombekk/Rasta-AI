@@ -79,7 +79,7 @@ def test_pages_served(client):
         page = client.get(route)
         assert page.status_code == 200
         assert '<div id="root"></div>' in page.text
-    assert client.get("/static/login-shelf.webp").status_code == 200
+    assert client.get("/static/landing/shelf-800.webp").status_code == 200
 
 
 def test_busy_analysis_returns_immediately_without_queuing(client):

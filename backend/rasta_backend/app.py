@@ -564,7 +564,8 @@ def create_app(cfg: Optional[Config] = None, public: bool = False, *,
             if request.method not in ("GET", "HEAD", "OPTIONS") and request.headers.get("X-Rasta-Request") != "1":
                 return JSONResponse({"detail": "So‘rov tasdiqlanmadi."}, status_code=403)
             public_api = (path in {"/api/session", "/api/session/login", "/api/session/logout", "/api/health"}
-                          or path == "/api/landing" and request.method in ("GET", "HEAD"))
+                          or path == "/api/landing" and request.method in ("GET", "HEAD")
+                          or path == "/api/demo-requests" and request.method == "POST")
             if not public_api and request.state.user is None:
                 return JSONResponse({"detail": "Hisobingizga kiring."}, status_code=401)
         if path == "/api/team" or path.startswith("/api/team/"):

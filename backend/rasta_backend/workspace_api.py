@@ -64,6 +64,18 @@ class Review(BaseModel):
     feedback: str = Field(default="", max_length=1000)
 
 
+class DemoRequest(BaseModel):
+    name: str = Field(min_length=2, max_length=80)
+    company: str = Field(default="", max_length=120)
+    phone: str = Field(min_length=7, max_length=30, pattern=r"^\+?[0-9 ()-]{7,30}$")
+    message: str = Field(default="", max_length=600)
+    website: str = Field(default="", max_length=200)   # tuzoq: odam ko'rmaydi, botlar to'ldiradi
+
+
+class DemoUpdate(BaseModel):
+    handled: bool
+
+
 SITE_LIMIT = 60_000          # saqlanadigan sahifa mazmunining eng katta hajmi (JSON belgilari)
 
 
@@ -137,6 +149,32 @@ def router(workspaces):
         actor = require(request, "super_admin")
         workspaces.save_site_content("landing", None, actor["id"])
         return {"content": None}
+
+    @api.post("/demo-requests", status_code=201)
+    def demo_request(body: DemoRequest, request: Request):
+        """Ochiq: landingdagi "Demo so'rash" formasi."""
+        if body.website.strip():
+            return {"ok": True}
+        try:
+            workspaces.add_demo_request(body.name.strip(), body.company.strip(), body.phone.strip(),
+                                        body.message.strip(), request.client.host if request.client else "unknown")
+        except PermissionError as exc:
+            raise HTTPException(429, str(exc)) from exc
+        return {"ok": True}
+
+    @api.get("/demo-requests")
+    def demo_requests(request: Request):
+        require(request, "super_admin")
+        return workspaces.demo_requests()
+
+    @api.patch("/demo-requests/{request_id}")
+    def update_demo_request(request_id: int, body: DemoUpdate, request: Request):
+        require(request, "super_admin")
+        try:
+            workspaces.mark_demo_request(request_id, body.handled)
+        except KeyError as exc:
+            raise HTTPException(404, "So‘rov topilmadi.") from exc
+        return {"ok": True}
 
     @api.get("/organizations")
     def organizations(request: Request):

@@ -7,12 +7,12 @@ import { loadContent, mergeContent, safeHref } from "../landingContent.js";
 
 // Matnlar landingContent.js da (standart) va serverda (super admin o'zgartirgani); bu yerda — faqat bezak qismlar.
 const TRUST_ICONS = ["layers", "leaf", "drop", "flower", "cup", "sunrise"];
-const PERK_ICONS = ["wifi-off", "image", "pin"];
+const PERK_ICONS = ["phone", "image", "box"];
 const SIDE_LOOKS = [["user", "green"], ["chart", "blue"]];
-const DAY_LOOKS = [["route", "blue"], ["pin", "violet"], ["camera", "teal"], ["spark", "signal"], ["check-circle", "green"]];
-const FEATURE_TILES = [["target", "green"], ["alert", "red"], ["route", "violet"], ["check-circle", "amber"], ["phone", "teal"]];
+const DAY_LOOKS = [["report", "blue"], ["store", "violet"], ["camera", "teal"], ["spark", "signal"], ["check-circle", "green"]];
+const FEATURE_TILES = [["target", "green"], ["alert", "red"], ["visit", "violet"], ["check-circle", "amber"], ["layers", "teal"]];
 const CHIPS = [["Bliss Apelsin 1L", "96%", "green"], ["Dena Multifrukt", "94%", "green"], ["Bliss Olma 0,5L", "97%", "green"],
-  ["Noma’lum mahsulot", "—", "amber"], ["Bliss Shaftoli 1L", "95%", "green"], ["Bo‘sh joy", "2-qator", "red"], ["Rooda Kivi", "92%", "green"]];
+  ["Noma’lum mahsulot", "—", "amber"], ["Bliss Shaftoli 1L", "95%", "green"], ["Bo‘sh joy", "2-qator", "red"], ["Dena Olma 1L", "92%", "green"]];
 
 function Logo({ note }) {
   return <a className="l-logo" href="#top">
@@ -45,21 +45,58 @@ const VISUALS = [
     <div><LIcon name="alert" /><span><b>Bliss Apelsin 1L</b>2-qator · tugagan</span></div>
     <div><LIcon name="alert" /><span><b>Dena Shaftoli</b>3-qator · 1 dona qoldi</span></div>
   </div>,
-  <div className="l-visual map" aria-hidden="true">
-    <svg viewBox="0 0 320 120" preserveAspectRatio="xMidYMid slice">
-      <path d="M-10 86C60 70 90 96 150 74s96-44 180-30M-10 30c50 12 96-10 150 6s110 40 190 20M70-10c6 40-14 70 10 140M230-10c-14 50 14 80-4 140" />
-    </svg>
-    <i className="green" style={{ left: "22%", top: "30%" }} /><i className="violet" style={{ left: "48%", top: "22%" }} />
-    <i className="amber" style={{ left: "36%", top: "62%" }} /><i className="teal" style={{ left: "70%", top: "50%" }} />
+  <div className="l-visual alerts visits" aria-hidden="true">
+    <div><LIcon name="check-circle" /><span><b>Chilonzor do‘koni</b>Fotoaudit tasdiqlandi · 40 dona topshirildi</span></div>
+    <div><LIcon name="visit" /><span><b>Yunusobod do‘koni</b>Tashrif davom etmoqda · 1/2 topshiriq</span></div>
   </div>,
   <div className="l-visual approve" aria-hidden="true">
     <img className="thumb" src="/static/landing/shelf-800.webp" alt="" width="52" height="52" loading="lazy" />
     <span><b>Yunusobod do‘koni</b>152 mahsulot · 4 qator</span><i className="ok"><LIcon name="check" /></i>
   </div>,
-  <div className="l-visual offline" aria-hidden="true">
-    <LIcon name="wifi-off" /><span><b>Internet yo‘q</b>2 ta audit keyin yuboriladi</span>
+  <div className="l-visual unknown" aria-hidden="true">
+    <LIcon name="layers" /><span><b>Noma’lum guruh · 6 ta o‘xshash</b>Katalogga qo‘shish</span>
   </div>,
 ];
+
+// "Demo so'rash": so'rov serverga yoziladi, super admin uni "Landing sahifa" bo'limida ko'radi.
+function DemoForm({ submit }) {
+  const [state, setState] = useState({ status: "idle", error: "" });
+  async function send(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = Object.fromEntries(new FormData(form));
+    setState({ status: "sending", error: "" });
+    try {
+      const response = await fetch("/api/demo-requests", {
+        method: "POST", headers: { "Content-Type": "application/json", "X-Rasta-Request": "1" }, body: JSON.stringify(values),
+      });
+      if (!response.ok) {
+        const detail = (await response.json().catch(() => ({}))).detail;
+        throw new Error(response.status === 422 ? "Ism va telefon raqamini to‘g‘ri kiriting."
+          : typeof detail === "string" ? detail : "So‘rov yuborilmadi. Birozdan keyin qayta urinib ko‘ring.");
+      }
+      form.reset();
+      setState({ status: "sent", error: "" });
+    } catch (error) {
+      setState({ status: "idle", error: error.message === "Failed to fetch" ? "Internet aloqasini tekshiring." : error.message });
+    }
+  }
+  if (state.status === "sent") return <div className="l-demo-done" role="status">
+    <LIcon name="check-circle" /><div><b>Rahmat! So‘rovingiz qabul qilindi.</b>Tez orada siz bilan bog‘lanamiz.</div>
+  </div>;
+  return <form className="l-demo" onSubmit={send}>
+    <label><span>Ismingiz</span><input name="name" required minLength={2} maxLength={80} autoComplete="name" /></label>
+    <label><span>Telefon</span><input name="phone" type="tel" required minLength={7} maxLength={30} pattern="\+?[0-9 \(\)\-]{7,30}"
+      placeholder="+998 90 123 45 67" autoComplete="tel" /></label>
+    <label className="wide"><span>Kompaniya <small>(ixtiyoriy)</small></span><input name="company" maxLength={120} autoComplete="organization" /></label>
+    <label className="wide"><span>Izoh <small>(ixtiyoriy)</small></span><textarea name="message" rows={3} maxLength={600}
+      placeholder="Nechta do‘kon, qaysi mahsulotlar…" /></label>
+    <label className="l-demo-trap" aria-hidden="true">Veb-sayt<input name="website" tabIndex={-1} autoComplete="off" /></label>
+    {state.error && <p className="l-demo-error wide" role="alert">{state.error}</p>}
+    <button className="l-btn primary wide" type="submit" disabled={state.status === "sending"}>
+      {state.status === "sending" ? "Yuborilmoqda…" : submit}<LIcon name="arrow-right" /></button>
+  </form>;
+}
 
 export default function Landing() {
   const drawer = useRef(null);
@@ -78,7 +115,6 @@ export default function Landing() {
   const mail = contact.email ? `mailto:${contact.email}?subject=${encodeURIComponent("Rasta AI demo")}` : "";
   const phone = contact.phone ? "tel:" + contact.phone.replace(/[^+\d]/g, "") : "";
   const telegram = /^[A-Za-z0-9_]{3,64}$/.test(contact.telegram) ? "https://t.me/" + contact.telegram : "";
-  const reach = mail || telegram || phone || "#demo";
 
   return <div className="landing" id="top">
     <a className="l-skip" href="#main">Asosiy qismga o‘tish</a>
@@ -204,18 +240,22 @@ export default function Landing() {
         </div>
       </section>}
 
-      {cta.show && <section className="l-section" id="demo" aria-labelledby="cta-title">
+      {/* Demo formasi doim bor: menyu va bosh qismdagi "Demo so'rash" tugmalari shu yerga olib keladi. */}
+      <section className="l-section" id="demo" aria-labelledby="cta-title">
         <div className="l-wrap">
           <div className="l-cta">
             <h2 id="cta-title">{cta.title}</h2>
             <p className="l-lead">{cta.lead}</p>
-            <div className="l-actions">
-              {cta.primary && <Button href={reach} primary arrow>{cta.primary}</Button>}
-              {cta.secondary && telegram && <Button href={telegram} icon="send">{cta.secondary}</Button>}
-            </div>
+            <DemoForm submit={cta.primary || "Demo so‘rash"} />
+            {(telegram || phone || mail) && <p className="l-cta-contacts">
+              Yoki to‘g‘ridan-to‘g‘ri:
+              {telegram && <a href={telegram}><LIcon name="send" />{cta.secondary || "Telegram"}</a>}
+              {phone && <a href={phone}><LIcon name="phone" />{contact.phone}</a>}
+              {mail && <a href={mail}>{contact.email}</a>}
+            </p>}
           </div>
         </div>
-      </section>}
+      </section>
     </main>
 
     <footer className="l-footer">
@@ -233,7 +273,6 @@ export default function Landing() {
         </nav>)}
         <div className="l-footer-base">
           <p>{footer.copyright}</p>
-          <p className="l-langs"><b aria-current="true">O‘zbekcha</b> · <span lang="ru">Русский</span> · <span lang="en">English</span></p>
         </div>
       </div>
     </footer>
