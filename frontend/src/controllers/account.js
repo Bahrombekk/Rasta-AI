@@ -5,7 +5,11 @@ export default function mountPage() {
 
   rastaSession.then(session => {
     if (!session.enabled) { location.replace("/"); return; }
-    if (session.user) document.getElementById("account-name").textContent = session.user.username;
+    if (!session.user) return;
+    document.getElementById("account-name").textContent = session.user.username;
+    document.getElementById("account-avatar").textContent = session.user.username.slice(0, 2).toUpperCase();
+    document.getElementById("account-role").textContent = rastaRole(session.user.role);
+    document.getElementById("account-org").textContent = session.user.organization || "";
   });
   passwordForm.onsubmit = async event => {
     event.preventDefault();
@@ -20,4 +24,15 @@ export default function mountPage() {
     }
   };
   passwordButton.disabled = false;
+  const logout = document.getElementById("account-logout");
+  logout.onclick = async () => {
+    logout.disabled = true;
+    try {
+      await rastaJson("/api/session/logout", "POST");
+      location.replace("/login");
+    } catch (error) {
+      logout.disabled = false;
+      toast("Hisobdan chiqishda xato yuz berdi.");
+    }
+  };
 }

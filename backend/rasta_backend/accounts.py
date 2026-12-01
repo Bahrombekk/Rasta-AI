@@ -15,6 +15,7 @@ SESSION_TTL = 12 * 60 * 60
 LOGIN_WINDOW = 15 * 60
 LOGIN_LIMIT = 8
 CLIENT_LOGIN_LIMIT = 60
+ACCOUNT_LOGIN_LIMIT = 30
 PASSWORD_ROUNDS = 600_000
 ROLES = ("admin", "super_admin")
 
@@ -76,7 +77,11 @@ class Accounts:
         except ValueError:
             return None, False
         now = int(time.time())
-        keys = [(f"ip/{client}", CLIENT_LOGIN_LIMIT), (f"user/{client}/{username}", LOGIN_LIMIT)]
+        # Urinish parol tekshiruvidan oldin band qilinadi (parallel so'rovlar limitdan
+        # o'tib ketmasin). Uch daraja: IP, IP+login va login bo'yicha barcha IP'lardan —
+        # oxirgisi IP almashtirib (proksi/botnet) bitta loginni terishni cheklaydi.
+        keys = [(f"ip/{client}", CLIENT_LOGIN_LIMIT), (f"user/{client}/{username}", LOGIN_LIMIT),
+                (f"account/{username}", ACCOUNT_LOGIN_LIMIT)]
         with self._db() as db:
             db.write_lock()
             db.execute("DELETE FROM login_attempts WHERE expires<=?", (now,))
@@ -100,7 +105,11 @@ class Accounts:
             current = db.execute("SELECT * FROM users WHERE id=?", (user["id"],)).fetchone()
             if not current or not current["active"] or current["password"] != stored:
                 return None, False
+            # Muvaffaqiyatli kirish hisoblanmaydi: oldindan band qilingan urinish qaytariladi,
+            # aks holda bir IP ortidagi (ofis NAT) ko'p xodim bir-birini bloklab qo'yadi.
             db.execute("DELETE FROM login_attempts WHERE key=?", (keys[1][0],))
+            db.executemany("UPDATE login_attempts SET attempts=attempts-1 WHERE key=? AND attempts>0",
+                           [(keys[0][0],), (keys[2][0],)])
             db.execute("INSERT INTO sessions VALUES (?,?,?)", (token_key(token), user["id"], now + SESSION_TTL))
         return token, False
 

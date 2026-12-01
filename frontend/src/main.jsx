@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles/app.css";
 import "./styles/workspace.css";
 import "./styles/catalog.css";
 import "./styles/login.css";
+import "./styles/v2.css";
 import "./controllers/common.js";
 import Shell, { menuFor } from "./Shell.jsx";
 import { useSession } from "./shared.jsx";
@@ -24,6 +25,7 @@ const routes = {
   "/team": ["team", "Jamoa", Team, () => import("./controllers/team.js")],
   "/field": ["field", "Tashriflar", Field, () => import("./controllers/field.js")],
   "/platform": ["platform", "Platforma statistikasi", Workspace, workspaceController],
+  "/site": ["site", "Landing sahifa", Workspace, workspaceController],
   "/organizations": ["organizations", "Korxonalar", Workspace, workspaceController],
   "/dashboard": ["dashboard", "Bosh panel", Workspace, workspaceController],
   "/reports": ["reports", "Hisobotlar", Workspace, workspaceController],
@@ -32,6 +34,10 @@ const routes = {
 };
 const path = location.pathname;
 const route = Object.hasOwn(routes, path) ? routes[path] : null;
+// Landing ochiq sahifa: "/landing" da har doim, "/" da esa hisobga kirmagan mehmon uchun ko'rsatiladi.
+const Landing = lazy(() => import("./pages/Landing.jsx"));
+const landingOnly = path === "/landing";
+const busy = <main className="page" aria-busy="true"><p role="status">Yuklanmoqda…</p></main>;
 
 function PageContent({ component: Component, controller }) {
   const [failed, setFailed] = useState(false);
@@ -47,8 +53,9 @@ function PageContent({ component: Component, controller }) {
 function App() {
   const session = useSession();
   const [page, title, Component, controller] = route || [];
+  const landing = landingOnly || (path === "/" && Boolean(session?.enabled) && !session.user);
   let redirect = null;
-  if (session && page && page !== "login") {
+  if (session && page && page !== "login" && !landing) {
     if (session.enabled && !session.user) {
       redirect = "/login?next=" + encodeURIComponent(path + location.search);
     } else if ((session.workspaces && page !== "account" && !menuFor(session).includes(page))
@@ -56,11 +63,12 @@ function App() {
       redirect = window.rastaHome(session.user);
     }
   }
-  useEffect(() => { document.title = (title || "Sahifa topilmadi") + " · Rasta AI"; }, [title]);
+  useEffect(() => { if (!landing) document.title = (title || "Sahifa topilmadi") + " · Rasta AI"; }, [title, landing]);
   useEffect(() => { if (redirect) location.replace(redirect); }, [redirect]);
+  if (landing) return <Suspense fallback={busy}><Landing /></Suspense>;
   if (!route) return <main className="page"><h1>Sahifa topilmadi</h1><a href="/">Bosh sahifaga qaytish</a></main>;
   if (page === "login") return <Login session={session} routes={routes} />;
-  if (!session || redirect) return <main className="page" aria-busy="true"><p role="status">Yuklanmoqda…</p></main>;
+  if (!session || redirect) return busy;
   return <><Shell page={page} session={session} /><PageContent component={Component} controller={controller} /></>;
 }
 

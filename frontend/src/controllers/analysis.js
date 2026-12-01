@@ -368,6 +368,12 @@ export default function mountPage() {
     const request = new AbortController();
     analysis = request;
     const old = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Tahlil qilinmoqda…';
+    const step = document.querySelector('.analysis-flow [data-phase="result"]');
+    const stepName = step.lastChild.textContent;
+    step.lastChild.textContent = "Tahlil qilinmoqda…";
+    phase("result");
+    $("busy").hidden = false;
+    $("cancelAnalysis").onclick = () => request.abort();
     $("err").textContent = "";
     // Jarayon rasmning o'zida ko'rsatiladi; sur'at — shu qurilmadagi oldingi tahlillar davomiyligiga qarab
     let expected = 7000;
@@ -395,6 +401,9 @@ export default function mountPage() {
       if (analysis === request) analysis = null;
       btn.disabled = false;
       btn.innerHTML = old;
+      step.lastChild.textContent = stepName;
+      $("busy").hidden = true;
+      if (!succeeded || request.signal.aborted) phase("photo");
     }
   }
   $("go").onclick = () => analyze($("go"));

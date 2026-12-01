@@ -5,14 +5,29 @@ export function Icon({ name }) {
     dangerouslySetInnerHTML={{ __html: window.rastaIconPath(name) }} />;
 }
 
-export function ThemeButton() {
+// Joriy rang mavzusi: bir joyda almashtirilsa, sahifadagi hamma tugma yangilanadi.
+function useTheme() {
   const [theme, setTheme] = useState(document.documentElement.dataset.theme);
+  useEffect(() => {
+    const sync = () => setTheme(document.documentElement.dataset.theme);
+    document.addEventListener("themechange", sync);
+    return () => document.removeEventListener("themechange", sync);
+  }, []);
+  return theme;
+}
+
+export function ThemeButton() {
+  const theme = useTheme();
   return <button className="iconbtn" type="button" id="theme" aria-label="Rang mavzusini almashtirish"
-    onClick={() => {
-      const next = theme === "dark" ? "light" : "dark";
-      window.rastaSetTheme(next);
-      setTheme(next);
-    }}><Icon name={theme === "dark" ? "sun" : "moon"} /></button>;
+    onClick={() => window.rastaSetTheme(theme === "dark" ? "light" : "dark")}><Icon name={theme === "dark" ? "sun" : "moon"} /></button>;
+}
+
+export function ThemeSwitch() {
+  const theme = useTheme();
+  return <div className="theme-switch" role="group" aria-label="Rang mavzusi">
+    {[["dark", "Qorong‘i"], ["light", "Yorug‘"]].map(([value, label]) => <button key={value} type="button"
+      aria-pressed={theme === value} onClick={() => window.rastaSetTheme(value)}>{label}</button>)}
+  </div>;
 }
 
 export function useSession() {

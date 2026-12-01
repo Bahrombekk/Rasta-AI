@@ -161,6 +161,14 @@ def test_organization_boundaries_and_shelf_review(tmp_path, monkeypatch, workspa
         assert platform["audits"]["products"] == 2
         assert len(platform["trend"]) == 7 and sum(item["count"] for item in platform["trend"]) == 1
         assert [row["id"] for row in platform["activity"]] == [1]
+        assert platform["previous"]["total"] == 0 and platform["audits"]["authors"] == 1
+        assert platform["audits"]["stale_queue"] == 0 and platform["growth"] == {"members": 3, "organizations": 2}
+        assert sum(day["products"] for day in platform["trend"]) == platform["audits"]["products"]
+        health = {row["id"]: row for row in platform["health"]}
+        assert set(health) == {1, org_id} and platform["health"][0]["id"] == 1          # eng faol korxona birinchi
+        assert (health[1]["audits"], health[1]["products"], health[1]["pending"], health[1]["members"]) == (1, 2, 0, 2)
+        assert health[org_id]["audits"] == 0 and health[org_id]["last_submission"] is None
+        assert platform["field"]["visits"] >= 0 and platform["field"]["units"] >= 0
         assert platform["events"][0]["action"] == "organization_created"
         assert platform["events"][0]["actor"] == "root-admin"
         assert INITIAL not in str(platform)
@@ -168,6 +176,7 @@ def test_organization_boundaries_and_shelf_review(tmp_path, monkeypatch, workspa
         assert status["organization"]["name"] == "Another Company"
         assert status["audits"]["total"] == 0 and status["members"]["admins"] == 1
         assert status["audits"]["review_seconds"] is None
+        assert status["health"] == [] and status["growth"] == {"members": 1} and status["previous"]["total"] == 0
         assert admin.get("/api/platform/overview").status_code == 403
         assert operator.get(f"/api/organizations/{org_id}/overview").status_code == 403
         assert root.get("/api/organizations/999999/overview").status_code == 404
@@ -223,3 +232,59 @@ def test_shelf_insights_rank_brands_and_products_across_audits():
     assert shelf_insights([]) == {"audits": 0, "unknown": 0, "missing_facings": 0, "fill_pct": None,
                                   "fill_audits": 0, "brand_count": 0, "product_count": 0, "brands": [], "products": []}
 
+
+def test_landing_content_is_public_to_read_and_only_super_admin_edits(tmp_path, monkeypatch, workspace_database):
+    accounts = Accounts(workspace_database)
+    accounts.create("root-admin", INITIAL, "super_admin")
+    accounts.create("legacy-admin", INITIAL)
+    spaces = Workspaces(accounts)
+    monkeypatch.setattr(web.State, "pipe", FakePipe())
+    monkeypatch.setattr(web.State, "images_dir", tmp_path / "images")
+    app = web.create_app(Config({"catalog": {"path": ":memory:"}}), accounts=accounts, workspaces=spaces)
+    content = {"hero": {"title": "  Javon holati  ", "accent": "bir qarashda"}, "trust": {"show": False, "names": ["Bahor", "Nur"]}}
+    with TestClient(app) as guest, TestClient(app) as root, TestClient(app) as admin:
+        assert guest.get("/api/landing").json() == {"content": None}             # kirmagan mehmon ham o'qiy oladi
+        assert guest.put("/api/landing", headers=HEADERS, json=content).status_code == 401
+        assert login(admin, "legacy-admin").status_code == 200
+        assert admin.put("/api/landing", headers=HEADERS, json=content).status_code == 403
+        assert login(root, "root-admin").status_code == 200
+        saved = root.put("/api/landing", headers=HEADERS, json=content)
+        assert saved.status_code == 200 and saved.json()["content"]["hero"]["title"] == "Javon holati"
+        assert guest.get("/api/landing").json()["content"]["trust"] == {"show": False, "names": ["Bahor", "Nur"]}
+        for wrong in ({"hero": {"title": "x" * 601}}, {"hero": 5}, {"bad key": "x"}, {"list": ["x"] * 31}):
+            assert root.put("/api/landing", headers=HEADERS, json=wrong).status_code == 400
+        assert guest.get("/api/landing").json()["content"]["hero"]["accent"] == "bir qarashda"   # xato so'rov saqlanganini buzmaydi
+        assert admin.delete("/api/landing", headers=HEADERS).status_code == 403
+        assert root.delete("/api/landing", headers=HEADERS).json() == {"content": None}
+        assert guest.get("/api/landing").json() == {"content": None}
+
+
+
+def test_demo_requests_are_public_to_send_and_only_super_admin_reads(tmp_path, monkeypatch, workspace_database):
+    accounts = Accounts(workspace_database)
+    accounts.create("root-admin", INITIAL, "super_admin")
+    accounts.create("legacy-admin", INITIAL)
+    spaces = Workspaces(accounts)
+    monkeypatch.setattr(web.State, "pipe", FakePipe())
+    monkeypatch.setattr(web.State, "images_dir", tmp_path / "images")
+    app = web.create_app(Config({"catalog": {"path": ":memory:"}}), accounts=accounts, workspaces=spaces)
+    ask = {"name": "Aziz", "company": "Demo MChJ", "phone": "+998 90 123-45-67", "message": "Javon auditi kerak"}
+    with TestClient(app) as guest, TestClient(app) as root, TestClient(app) as admin:
+        assert guest.post("/api/demo-requests", json=ask).status_code == 403            # X-Rasta-Request majburiy
+        assert guest.post("/api/demo-requests", headers=HEADERS, json={**ask, "phone": "abc"}).status_code == 422
+        assert guest.post("/api/demo-requests", headers=HEADERS, json=ask).status_code == 201
+        # Tuzoq maydoni to'ldirilsa (bot) — javob odatdagidek, lekin saqlanmaydi.
+        assert guest.post("/api/demo-requests", headers=HEADERS, json={**ask, "website": "spam"}).status_code == 201
+        assert guest.get("/api/demo-requests").status_code == 401
+        assert login(admin, "legacy-admin").status_code == 200
+        assert admin.get("/api/demo-requests").status_code == 403
+        assert login(root, "root-admin").status_code == 200
+        listed = root.get("/api/demo-requests").json()
+        assert listed["new"] == 1 and len(listed["requests"]) == 1
+        first = listed["requests"][0]
+        assert {key: first[key] for key in ask} == ask and first["handled"] is False and "client" not in first
+        assert root.patch(f"/api/demo-requests/{first['id']}", headers=HEADERS, json={"handled": True}).status_code == 200
+        assert root.get("/api/demo-requests").json()["new"] == 0
+        assert root.patch("/api/demo-requests/999999", headers=HEADERS, json={"handled": True}).status_code == 404
+        # Bitta manzildan soatiga 3 ta: keyingilari 429.
+        assert [guest.post("/api/demo-requests", headers=HEADERS, json=ask).status_code for _ in range(3)] == [201, 201, 429]

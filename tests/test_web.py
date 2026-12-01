@@ -75,11 +75,11 @@ def client(tmp_path, monkeypatch):
 def test_pages_served(client):
     if not (web.STATIC / "index.html").is_file():
         pytest.skip("React distribution is built in the frontend job")
-    for route in ("/", "/admin", "/login", "/dashboard", "/field"):
+    for route in ("/", "/admin", "/login", "/dashboard", "/field", "/landing", "/site"):
         page = client.get(route)
         assert page.status_code == 200
         assert '<div id="root"></div>' in page.text
-    assert client.get("/static/login-shelf.webp").status_code == 200
+    assert client.get("/static/landing/shelf-800.webp").status_code == 200
 
 
 def test_busy_analysis_returns_immediately_without_queuing(client):
