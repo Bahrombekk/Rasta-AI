@@ -94,4 +94,6 @@ export default {
   "CSV formatida yuborilgan auditlar yuklanadi.": "В CSV выгружаются отправленные аудиты.",
   "Qaytarish sababini kiriting.": "Укажите причину возврата.",
   "Sahifa mazmuni juda katta.": "Содержимое страницы слишком большое.",
+  "Tahlil navbati juda uzun. Birozdan keyin qayta urinib ko‘ring.": "Очередь на анализ слишком длинная. Пожалуйста, повторите попытку чуть позже.",
+  "So‘rov bekor qilindi.": "Запрос отменён.",
 };
