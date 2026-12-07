@@ -393,7 +393,18 @@ export default function mountPage() {
     reveal(cv.parentElement, "center");          // telefonda rasm tugmadan pastda turadi — jarayon ko'rinsin
     let succeeded = false;
     try {
-      const r = await rastaFetch("/api/analyze", { method: "POST", body: fd, signal: request.signal });
+      // Server band (navbat to'la) bo'lsa Retry-After bilan 503 qaytaradi — bir necha marta o'zimiz
+      // qayta urinamiz. Retry-After'siz 503 (AI xizmati ishlamayapti) darhol ko'rsatiladi.
+      let r;
+      for (let attempt = 0; ; attempt++) {
+        r = await rastaFetch("/api/analyze", { method: "POST", body: fd, signal: request.signal });
+        const wait = Number(r.headers.get("Retry-After"));
+        if (r.status !== 503 || !wait || attempt >= 4) break;
+        await new Promise((resolve, reject) => {
+          const timer = setTimeout(resolve, Math.min(wait, 30) * 1000);
+          request.signal.addEventListener("abort", () => { clearTimeout(timer); reject(new DOMException("", "AbortError")); }, { once: true });
+        });
+      }
       const d = await r.json().catch(() => null);
       if (!r.ok || !d) throw new Error(typeof d?.detail === "string" ? tServer(d.detail) : t("Tahlilni yakunlab bo‘lmadi."));
       succeeded = true;

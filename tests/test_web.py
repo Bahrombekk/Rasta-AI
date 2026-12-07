@@ -2,6 +2,7 @@
 import io
 import json
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import Barrier
@@ -82,13 +83,31 @@ def test_pages_served(client):
     assert client.get("/static/landing/shelf-800.webp").status_code == 200
 
 
-def test_busy_analysis_returns_immediately_without_queuing(client):
+def test_busy_analysis_waits_in_queue_then_runs(client, monkeypatch):
+    import threading
     files = {"image": ("shelf.jpg", jpg(), "image/jpeg")}
+    web.State.analysis_lock.acquire()                  # boshqa tahlil ketyapti
+    threading.Timer(0.4, web.State.analysis_lock.release).start()
+    started = time.monotonic()
+    response = client.post("/api/analyze", files=files)
+    assert response.status_code == 200                 # xato emas — navbatda kutdi
+    assert time.monotonic() - started >= 0.35
+    assert web.State.analysis_queue == [] and not web.State.analysis_lock.locked()
+
+
+def test_busy_analysis_gives_up_after_wait_limit_or_full_queue(client, monkeypatch):
+    files = {"image": ("shelf.jpg", jpg(), "image/jpeg")}
+    monkeypatch.setattr(web.State, "analysis_wait", 0.2)
     with web.State.analysis_lock:
         response = client.post("/api/analyze", files=files)
-        assert response.status_code == 503
-        assert "Birozdan keyin" in response.json()["detail"]
-        assert client.get("/api/health").status_code == 200
+        assert response.status_code == 503 and response.headers["Retry-After"] == "10"
+        assert "navbati juda uzun" in response.json()["detail"]
+        assert client.get("/api/health").status_code == 200   # kutish boshqa so'rovlarni to'smaydi
+        monkeypatch.setattr(web.State, "analysis_queue_limit", 0)
+        response = client.post("/api/analyze", files=files)
+        assert response.status_code == 503 and "Birozdan keyin" in response.json()["detail"]
+    assert web.State.analysis_queue == []
+    monkeypatch.setattr(web.State, "analysis_queue_limit", 5)
     assert client.post("/api/analyze", files=files).status_code == 200
 
 

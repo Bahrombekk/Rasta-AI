@@ -5,6 +5,7 @@ Admin parol (ixtiyoriy):  RASTA_ADMIN_PASSWORD muhit o'zgaruvchisi.
 """
 from __future__ import annotations
 
+import asyncio
 from contextvars import ContextVar
 from copy import copy
 import hashlib
@@ -60,6 +61,9 @@ class State:
     pipe = None
     lock = threading.Lock()
     analysis_lock = threading.Lock()
+    analysis_queue: list = []               # tahlil navbatidagi so'rovlar (kelish tartibida)
+    analysis_queue_limit = int(os.environ.get("RASTA_ANALYSIS_QUEUE", "60"))
+    analysis_wait = float(os.environ.get("RASTA_ANALYSIS_WAIT", "120"))   # soniya
     cfg: Optional[Config] = None
     inference: Optional[RemoteInference] = None
     organization_pipes = {}
@@ -69,11 +73,28 @@ class State:
     public = False      # server tarmoqqa ochiq (0.0.0.0) — parolsiz admin yopiladi
 
 
-async def analysis_slot():
-    if not State.analysis_lock.acquire(blocking=False):
+async def analysis_slot(request: Request):
+    """GPU bir vaqtda bitta javonni tahlil qiladi. Qolgan so'rovlar navbatda kutadi (kelish
+    tartibida). Kutish oqim (thread) band qilmaydi — event loop'da qisqa uyqu bilan, shuning
+    uchun navbat qancha uzun bo'lsa ham boshqa sahifalar sekinlashmaydi. Navbat to'lsa yoki
+    kutish chegarasidan oshsa — 503 va Retry-After (frontend o'zi qayta urinadi)."""
+    if len(State.analysis_queue) >= State.analysis_queue_limit:
         raise HTTPException(503, "Hozir boshqa javon rasmi tahlil qilinmoqda. Birozdan keyin qayta urinib ko‘ring.",
-                            headers={"Retry-After": "2"})
+                            headers={"Retry-After": "5"})
+    ticket = object()
+    State.analysis_queue.append(ticket)
+    deadline = time.monotonic() + State.analysis_wait
     try:
+        while not (State.analysis_queue[0] is ticket and State.analysis_lock.acquire(blocking=False)):
+            if time.monotonic() >= deadline:
+                raise HTTPException(503, "Tahlil navbati juda uzun. Birozdan keyin qayta urinib ko‘ring.",
+                                    headers={"Retry-After": "10"})
+            await asyncio.sleep(0.02)
+    finally:
+        State.analysis_queue.remove(ticket)
+    try:
+        if await request.is_disconnected():          # navbatda turganda foydalanuvchi ketib qolgan
+            raise HTTPException(408, "So‘rov bekor qilindi.")
         yield
     finally:
         State.analysis_lock.release()
