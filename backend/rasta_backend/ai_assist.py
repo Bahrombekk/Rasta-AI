@@ -1,8 +1,9 @@
-"""AI yordamchi: javondagi noaniq qutini pullik AI'dan (Gemini) "katalogdagi qaysi mahsulot?" deb so'rash.
+"""AI yordamchi: javondagi noaniq qutini pullik AI'dan "katalogdagi qaysi mahsulot?" deb so'rash.
 
-Kalit va limit super admin panelidan saqlanadi (platform_settings), har bir korxona uchun alohida
-yoqiladi (organization_ai, standart — o'chiq: yoqilganda o'sha korxonaning javon rasmlari AI
-provayderiga yuboriladi). AI javobi faqat taklif: katalogga inson tasdiqlagandan keyin qo'shiladi.
+Provayder (Gemini, Claude yoki GPT), kalit va limit super admin panelidan saqlanadi (platform_settings),
+har bir korxona uchun alohida yoqiladi (organization_ai, standart — o'chiq: yoqilganda o'sha
+korxonaning javon rasmlari tanlangan AI provayderiga yuboriladi). AI javobi faqat taklif: katalogga
+inson tasdiqlagandan keyin qo'shiladi.
 """
 from __future__ import annotations
 
@@ -16,14 +17,23 @@ import requests
 
 TASHKENT = timezone(timedelta(hours=5))
 
-PROVIDERS = {"gemini"}
-DEFAULT_MODEL = "gemini-2.5-flash"
+# Har bir provayder uchun standart model (super admin o'zgartira oladi)
+PROVIDERS = {
+    "gemini": "gemini-2.5-flash",
+    "claude": "claude-opus-5-5",
+    "openai": "gpt-4.1-mini",
+}
+DEFAULT_PROVIDER = "gemini"
 DEFAULT_DAILY_LIMIT = 500        # korxona bo'yicha bir kunda AI'ga yuboriladigan qutilar soni
 MAX_IMAGES = 12                  # bitta so'rovdagi qutilar
 MAX_CATALOG = 2000               # AI'ga ko'rsatiladigan katalog mahsulotlari
-# RASTA_GEMINI_URL — faqat lokal sinov uchun (soxta server); prodda o'rnatilmaydi
-GEMINI_URL = os.environ.get("RASTA_GEMINI_URL", "https://generativelanguage.googleapis.com/v1beta") + "/models/{model}"
 TIMEOUT = 60
+# Faqat lokal sinov uchun (soxta server); prodda o'rnatilmaydi
+GEMINI_URL = os.environ.get("RASTA_GEMINI_URL", "https://generativelanguage.googleapis.com/v1beta")
+OPENAI_URL = os.environ.get("RASTA_OPENAI_URL", "https://api.openai.com/v1")
+CLAUDE_URL = os.environ.get("RASTA_CLAUDE_URL") or None
+# Rad etilgan so'rov boshqa Claude modelida qayta bajariladi (server tomonidagi fallback)
+CLAUDE_FALLBACK_MODELS = {"claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5", "claude-fable-5-2", "claude-fable-5-1"}
 
 PROMPT = """You identify retail products in cropped photos taken from store shelves and fridges.
 The photos are numbered 1..{count} in the order given.
@@ -41,7 +51,27 @@ For EVERY photo return one item:
 Catalog:
 {catalog}"""
 
-SCHEMA = {
+ITEM_FIELDS = ["image", "product", "brand", "name", "confidence"]
+# Claude va GPT uchun JSON Schema
+JSON_SCHEMA = {
+    "type": "object",
+    "properties": {"items": {"type": "array", "items": {
+        "type": "object",
+        "properties": {
+            "image": {"type": "integer"},
+            "product": {"type": "string"},
+            "brand": {"type": "string"},
+            "name": {"type": "string"},
+            "confidence": {"type": "string", "enum": ["high", "medium", "low"]},
+        },
+        "required": ITEM_FIELDS,
+        "additionalProperties": False,
+    }}},
+    "required": ["items"],
+    "additionalProperties": False,
+}
+# Gemini o'z sxema formatini ishlatadi
+GEMINI_SCHEMA = {
     "type": "OBJECT",
     "properties": {"items": {"type": "ARRAY", "items": {
         "type": "OBJECT",
@@ -52,7 +82,7 @@ SCHEMA = {
             "name": {"type": "STRING"},
             "confidence": {"type": "STRING", "enum": ["high", "medium", "low"]},
         },
-        "required": ["image", "product", "brand", "name", "confidence"],
+        "required": ITEM_FIELDS,
     }}},
     "required": ["items"],
 }
@@ -64,34 +94,128 @@ class AiError(Exception):
         self.status = status
 
 
+KEY_ERROR = "AI kaliti noto‘g‘ri yoki unga ruxsat berilmagan."
+MODEL_ERROR = "AI modeli topilmadi. Sozlamalardagi model nomini tekshiring."
+LIMIT_ERROR = "AI provayderi limiti tugadi. Birozdan keyin qayta urinib ko‘ring."
+TIMEOUT_ERROR = "AI xizmati javob bermadi. Birozdan keyin qayta urinib ko‘ring."
+CONNECT_ERROR = "AI xizmatiga ulanib bo‘lmadi."
+FAILED_ERROR = "AI xizmati xato qaytardi."
+INVALID_ERROR = "AI xizmati noto‘g‘ri javob qaytardi."
+
+
 def mask(key: str) -> str:
     return f"{key[:4]}…{key[-4:]}" if len(key) > 12 else "••••"
 
 
-def post_json(url: str, key: str, body: dict | None = None) -> dict:
-    """AI provayderiga so'rov (testlarda almashtiriladi). body=None — GET (kalitni tekshirish)."""
-    headers = {"x-goog-api-key": key}
+def post_json(url: str, headers: dict, body: dict | None = None) -> dict:
+    """Gemini va GPT uchun HTTP so'rov. body=None — GET (kalitni tekshirish)."""
     try:
         if body is None:
             response = requests.get(url, headers=headers, timeout=TIMEOUT)
         else:
             response = requests.post(url, headers=headers, json=body, timeout=TIMEOUT)
     except requests.Timeout as exc:
-        raise AiError(504, "AI xizmati javob bermadi. Birozdan keyin qayta urinib ko‘ring.") from exc
+        raise AiError(504, TIMEOUT_ERROR) from exc
     except requests.RequestException as exc:
-        raise AiError(502, "AI xizmatiga ulanib bo‘lmadi.") from exc
-    if response.status_code in (400, 401, 403) and "API key" in response.text:
-        raise AiError(502, "AI kaliti noto‘g‘ri yoki unga ruxsat berilmagan.")
+        raise AiError(502, CONNECT_ERROR) from exc
+    if response.status_code in (401, 403) or response.status_code == 400 and "API key" in response.text:
+        raise AiError(502, KEY_ERROR)
     if response.status_code == 404:
-        raise AiError(502, "AI modeli topilmadi. Sozlamalardagi model nomini tekshiring.")
+        raise AiError(502, MODEL_ERROR)
     if response.status_code == 429:
-        raise AiError(429, "AI provayderi limiti tugadi. Birozdan keyin qayta urinib ko‘ring.")
+        raise AiError(429, LIMIT_ERROR)
     if response.status_code >= 400:
-        raise AiError(502, "AI xizmati xato qaytardi.")
+        raise AiError(502, FAILED_ERROR)
     try:
         return response.json()
     except ValueError as exc:
-        raise AiError(502, "AI xizmati noto‘g‘ri javob qaytardi.") from exc
+        raise AiError(502, INVALID_ERROR) from exc
+
+
+def _b64(crop: bytes) -> str:
+    return base64.b64encode(crop).decode()
+
+
+# ---------- provayderlar ----------
+def _gemini(model, key, prompt, crops):
+    url = f"{GEMINI_URL}/models/{model}"
+    headers = {"x-goog-api-key": key}
+    if prompt is None:
+        post_json(url, headers)
+        return ""
+    parts = [{"text": prompt}] + [{"inline_data": {"mime_type": "image/jpeg", "data": _b64(c)}} for c in crops]
+    body = {"contents": [{"role": "user", "parts": parts}],
+            "generationConfig": {"temperature": 0, "responseMimeType": "application/json",
+                                 "responseSchema": GEMINI_SCHEMA}}
+    data = post_json(url + ":generateContent", headers, body)
+    try:
+        return "".join(part.get("text", "") for part in data["candidates"][0]["content"]["parts"])
+    except (KeyError, IndexError, TypeError) as exc:
+        raise AiError(502, INVALID_ERROR) from exc
+
+
+def _openai(model, key, prompt, crops):
+    headers = {"Authorization": f"Bearer {key}"}
+    if prompt is None:
+        post_json(f"{OPENAI_URL}/models/{model}", headers)
+        return ""
+    content = [{"type": "text", "text": prompt}] + [
+        {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{_b64(c)}"}} for c in crops]
+    body = {"model": model, "messages": [{"role": "user", "content": content}],
+            "response_format": {"type": "json_schema",
+                                "json_schema": {"name": "shelf_products", "strict": True, "schema": JSON_SCHEMA}}}
+    data = post_json(f"{OPENAI_URL}/chat/completions", headers, body)
+    try:
+        message = data["choices"][0]["message"]
+    except (KeyError, IndexError, TypeError) as exc:
+        raise AiError(502, INVALID_ERROR) from exc
+    if message.get("refusal"):
+        raise AiError(502, "AI so‘rovni rad etdi.")
+    return message.get("content") or ""
+
+
+def _claude(model, key, prompt, crops):
+    import anthropic
+
+    client = anthropic.Anthropic(api_key=key, base_url=CLAUDE_URL, timeout=TIMEOUT, max_retries=1)
+    try:
+        if prompt is None:
+            client.models.retrieve(model)
+            return ""
+        content = [{"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": _b64(c)}}
+                   for c in crops] + [{"type": "text", "text": prompt}]
+        extra = {}
+        if model in CLAUDE_FALLBACK_MODELS:
+            extra = {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}
+        output_config = {"format": {"type": "json_schema", "schema": JSON_SCHEMA}}
+        if not model.startswith(("claude-haiku-4", "claude-sonnet-4-5", "claude-3")):
+            output_config["effort"] = "low"          # oddiy tanish vazifasi: chuqur fikrlash shart emas
+        response = client.beta.messages.create(
+            model=model, max_tokens=4096, output_config=output_config,
+            messages=[{"role": "user", "content": content}], **extra)
+    except (anthropic.AuthenticationError, anthropic.PermissionDeniedError) as exc:
+        raise AiError(502, KEY_ERROR) from exc
+    except anthropic.NotFoundError as exc:
+        raise AiError(502, MODEL_ERROR) from exc
+    except anthropic.RateLimitError as exc:
+        raise AiError(429, LIMIT_ERROR) from exc
+    except anthropic.APITimeoutError as exc:
+        raise AiError(504, TIMEOUT_ERROR) from exc
+    except anthropic.APIConnectionError as exc:
+        raise AiError(502, CONNECT_ERROR) from exc
+    except anthropic.APIStatusError as exc:
+        raise AiError(502, FAILED_ERROR) from exc
+    if response.stop_reason == "refusal":
+        raise AiError(502, "AI so‘rovni rad etdi.")
+    return "".join(block.text for block in response.content if block.type == "text")
+
+
+CALLERS = {"gemini": _gemini, "claude": _claude, "openai": _openai}
+
+
+def ask_model(provider, model, key, prompt=None, crops=()):
+    """Provayderga so'rov: prompt=None — faqat kalit va modelni tekshirish. JSON matnini qaytaradi."""
+    return CALLERS[provider](model, key, prompt, list(crops))
 
 
 class AiAssistant:
@@ -104,39 +228,60 @@ class AiAssistant:
             row = db.execute("SELECT value FROM platform_settings WHERE name='ai'").fetchone()
         return json.loads(row["value"]) if row else {}
 
-    def settings(self) -> dict:
-        """Brauzerga qaytariladigan ko'rinish: kalitning o'zi hech qachon qaytarilmaydi."""
-        stored = self._settings()
-        key = stored.get("key") or ""
-        return {"provider": stored.get("provider", "gemini"), "model": stored.get("model", DEFAULT_MODEL),
-                "daily_limit": stored.get("daily_limit", DEFAULT_DAILY_LIMIT),
-                "configured": bool(key), "key_hint": mask(key) if key else ""}
+    @staticmethod
+    def _active(stored):
+        provider = stored.get("provider", DEFAULT_PROVIDER)
+        return (provider, stored.get("models", {}).get(provider) or PROVIDERS[provider],
+                stored.get("keys", {}).get(provider) or "")
 
-    def save_settings(self, provider, model, daily_limit, key, actor_id):
-        """key=None — eski kalit qoladi, "" — kalit o'chiriladi."""
+    def settings(self) -> dict:
+        """Brauzerga qaytariladigan ko'rinish: kalitlarning o'zi hech qachon qaytarilmaydi."""
+        stored = self._settings()
+        provider, model, key = self._active(stored)
+        keys, models = stored.get("keys", {}), stored.get("models", {})
+        return {"provider": provider, "model": model, "daily_limit": stored.get("daily_limit", DEFAULT_DAILY_LIMIT),
+                "configured": bool(key), "key_hint": mask(key) if key else "",
+                "providers": {name: {"default_model": default, "model": models.get(name) or default,
+                                     "configured": bool(keys.get(name)),
+                                     "key_hint": mask(keys[name]) if keys.get(name) else ""}
+                              for name, default in PROVIDERS.items()}}
+
+    def save_settings(self, provider, model, daily_limit, key, actor_id, organizations=None):
+        """key=None — eski kalit qoladi, "" — kalit o'chiriladi. organizations — AI yoqiladigan korxonalar
+        (None — o'zgarmaydi)."""
         if provider not in PROVIDERS:
             raise ValueError("Noto‘g‘ri AI provayderi.")
-        model = (model or "").strip() or DEFAULT_MODEL
+        stored = self._settings()
+        model = (model or "").strip() or stored.get("models", {}).get(provider) or PROVIDERS[provider]
         if len(model) > 80 or not all(ch.isalnum() or ch in "-._" for ch in model):
             raise ValueError("Model nomi noto‘g‘ri.")
-        stored = self._settings()
         if key is not None:
             key = key.strip()
-            if key and (len(key) > 200 or not key.isprintable() or " " in key):
+            if key and (len(key) > 300 or not key.isprintable() or " " in key):
                 raise ValueError("AI kaliti noto‘g‘ri.")
-            stored["key"] = key
-        stored.update(provider=provider, model=model, daily_limit=int(daily_limit))
+            stored.setdefault("keys", {})[provider] = key
+        stored.setdefault("models", {})[provider] = model
+        stored.update(provider=provider, daily_limit=int(daily_limit))
         with self.db() as db:
+            db.write_lock()
             db.execute("DELETE FROM platform_settings WHERE name='ai'")
             db.execute("INSERT INTO platform_settings(name,value,updated,updated_by) VALUES('ai',?,?,?)",
                        (json.dumps(stored), int(time.time()), actor_id))
+            if organizations is not None:
+                wanted = set(organizations)
+                existing = {row["id"] for row in db.execute("SELECT id FROM organizations")}
+                now = int(time.time())
+                for org_id in existing:
+                    db.execute("DELETE FROM organization_ai WHERE org_id=?", (org_id,))
+                    db.execute("INSERT INTO organization_ai(org_id,enabled,updated) VALUES(?,?,?)",
+                               (org_id, int(org_id in wanted), now))
         return self.settings()
 
     def check_key(self):
-        stored = self._settings()
-        if not stored.get("key"):
+        provider, model, key = self._active(self._settings())
+        if not key:
             raise AiError(400, "AI kaliti kiritilmagan.")
-        post_json(GEMINI_URL.format(model=stored.get("model", DEFAULT_MODEL)), stored["key"])
+        ask_model(provider, model, key)
         return {"ok": True}
 
     # ---------- korxonalar ----------
@@ -158,7 +303,7 @@ class AiAssistant:
     def status(self, org_id) -> dict:
         """Korxona uchun: AI yordamchi ishlaydimi va bugun qancha qoldi."""
         stored = self._settings()
-        enabled = bool(stored.get("key")) and self.organization_flags().get(org_id, False)
+        enabled = bool(self._active(stored)[2]) and self.organization_flags().get(org_id, False)
         limit = int(stored.get("daily_limit", DEFAULT_DAILY_LIMIT))
         with self.db() as db:
             row = db.execute("SELECT images FROM ai_usage WHERE org_id=? AND day=?", (org_id, self._today())).fetchone()
@@ -180,24 +325,19 @@ class AiAssistant:
         if len(crops) > MAX_IMAGES:
             raise AiError(400, f"AI'ga bir martada ko‘pi bilan {MAX_IMAGES} ta quti yuboriladi.")
         stored = self._settings()
-        if not stored.get("key") or not self.organization_flags().get(org_id, False):
+        provider, model, key = self._active(stored)
+        if not key or not self.organization_flags().get(org_id, False):
             raise AiError(403, "AI yordamchi bu korxona uchun yoqilmagan.")
         state = self.status(org_id)
         if state["used"] + len(crops) > state["limit"]:
             raise AiError(429, "Bugungi AI limiti tugadi. Ertaga qayta urinib ko‘ring.")
         codes = {f"P{i + 1}": product for i, product in enumerate(catalog[:MAX_CATALOG])}
         lines = "\n".join(f"{code} | {(p.get('brand') or '-')[:60]} | {p['name'][:120]}" for code, p in codes.items())
-        parts = [{"text": PROMPT.format(count=len(crops), catalog=lines or "(empty)")}]
-        for crop in crops:
-            parts.append({"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(crop).decode()}})
-        body = {"contents": [{"role": "user", "parts": parts}],
-                "generationConfig": {"temperature": 0, "responseMimeType": "application/json", "responseSchema": SCHEMA}}
-        data = post_json(GEMINI_URL.format(model=stored.get("model", DEFAULT_MODEL)) + ":generateContent", stored["key"], body)
+        text = ask_model(provider, model, key, PROMPT.format(count=len(crops), catalog=lines or "(empty)"), crops)
         try:
-            text = "".join(part.get("text", "") for part in data["candidates"][0]["content"]["parts"])
             items = json.loads(text)["items"]
-        except (KeyError, IndexError, TypeError, ValueError) as exc:
-            raise AiError(502, "AI xizmati noto‘g‘ri javob qaytardi.") from exc
+        except (KeyError, TypeError, ValueError) as exc:
+            raise AiError(502, INVALID_ERROR) from exc
         self._record_usage(org_id, len(crops))
         out = [{"sku_id": None, "name": "", "brand": "", "ai_name": "", "ai_brand": "", "confidence": "low"}
                for _ in crops]

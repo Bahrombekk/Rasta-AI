@@ -9,3 +9,4 @@ numpy>=1.26,<2.3
 pyyaml>=6,<7
 requests>=2.31,<3
 psycopg[binary,pool]>=3.2,<4
+anthropic>=2.17,<3

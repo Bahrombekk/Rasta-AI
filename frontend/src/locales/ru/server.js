@@ -109,4 +109,5 @@ export default {
   "AI'ga bir martada ko‘pi bilan 12 ta quti yuboriladi.": "За один раз в ИИ можно отправить не более 12 рамок.",
   "AI yordamchi bu korxona uchun yoqilmagan.": "ИИ-помощник не включён для этой компании.",
   "Bugungi AI limiti tugadi. Ertaga qayta urinib ko‘ring.": "Дневной лимит ИИ исчерпан. Попробуйте завтра.",
+  "AI so‘rovni rad etdi.": "ИИ отклонил запрос.",
 };
