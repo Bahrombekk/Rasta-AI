@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Icon } from "../shared.jsx";
+import { Icon, LangButton } from "../shared.jsx";
+import { t } from "../i18n.js";
 import { ShelfPhoto } from "../components/landing/Compare.jsx";
 
 function target(session, routes) {
@@ -38,53 +39,52 @@ export default function Login({ session, routes }) {
       setPending(false);
     }
   }
-  const message = error || (session?.unavailable ? "Serverga ulanib bo‘lmadi. Keyinroq urinib ko‘ring." : "");
+  const message = error || (session?.unavailable ? t("Serverga ulanib bo‘lmadi. Keyinroq urinib ko‘ring.") : "");
   return <main className="login-v2">
     <section className="login-v2-hero">
-      <a className="logo" href="/"><span className="mark"><Icon name="scan" /></span><span>Rasta AI<small>Savdo nuqtalari uchun AI</small></span></a>
-      <p className="login-v2-badge">Javon tahlili sun’iy intellekt bilan</p>
-      <h1>Savdo nuqtalari uchun aqlli yechim</h1>
-      <p className="login-v2-lead">Javonni suratga oling — mahsulotlar, raqobatchilar ulushi va bo‘sh joylar bir necha soniyada tayyor.
-        Savdo jamoangizni bitta panelda boshqaring.</p>
+      <a className="logo" href="/"><span className="mark"><Icon name="scan" /></span><span>Rasta AI<small>{t("Savdo nuqtalari uchun AI")}</small></span></a>
+      <p className="login-v2-badge">{t("Javon tahlili sun’iy intellekt bilan")}</p>
+      <h1>{t("Savdo nuqtalari uchun aqlli yechim")}</h1>
+      <p className="login-v2-lead">{t("Javonni suratga oling — mahsulotlar, raqobatchilar ulushi va bo‘sh joylar bir necha soniyada tayyor. Savdo jamoangizni bitta panelda boshqaring.")}</p>
       <div className="login-v2-demo" aria-hidden="true">
         <div className="login-v2-shelf"><ShelfPhoto marked eager /></div>
         <ul className="login-v2-facts">
-          <li style={{ "--tone": "var(--teal)" }}><span><Icon name="scan" /></span><div><b>Mahsulotni taniydi</b>katalogingiz bo‘yicha</div></li>
-          <li style={{ "--tone": "var(--signal)" }}><span><Icon name="layers" /></span><div><b>Javondagi ulush</b>brendlar kesimida</div></li>
-          <li style={{ "--tone": "var(--danger)" }}><span><Icon name="alert" /></span><div><b>Bo‘sh joylar</b>avtomatik aniqlanadi</div></li>
+          <li style={{ "--tone": "var(--teal)" }}><span><Icon name="scan" /></span><div><b>{t("Mahsulotni taniydi")}</b>{t("katalogingiz bo‘yicha")}</div></li>
+          <li style={{ "--tone": "var(--signal)" }}><span><Icon name="layers" /></span><div><b>{t("Javondagi ulush")}</b>{t("brendlar kesimida")}</div></li>
+          <li style={{ "--tone": "var(--danger)" }}><span><Icon name="alert" /></span><div><b>{t("Bo‘sh joylar")}</b>{t("avtomatik aniqlanadi")}</div></li>
         </ul>
       </div>
       <ul className="login-v2-points">
-        {["Javon tahlili", "Mahsulotni tanish", "Analitika", "Tashrif nazorati"].map(point => <li key={point}><Icon name="check-circle" />{point}</li>)}
+        {["Javon tahlili", "Mahsulotni tanish", "Analitika", "Tashrif nazorati"].map(point => <li key={point}><Icon name="check-circle" />{t(point)}</li>)}
       </ul>
       <p className="login-v2-copy">© 2026 Rasta AI</p>
     </section>
     <section className="login-v2-card" aria-labelledby="login-title">
-      <h2 id="login-title">Tizimga kirish</h2>
-      <p>Kompaniyangiz bergan login va parol bilan kiring.</p>
+      <div className="login-v2-head"><h2 id="login-title">{t("Tizimga kirish")}</h2><LangButton className="login-v2-lang" /></div>
+      <p>{t("Kompaniyangiz bergan login va parol bilan kiring.")}</p>
       <form id="login-form" method="post" onSubmit={submit}>
         <div className="login-field">
-          <label htmlFor="login-name">Login</label>
+          <label htmlFor="login-name">{t("Login")}</label>
           <div className="login-v2-input"><Icon name="user" />
             <input className="input" id="login-name" name="username" autoComplete="username" autoCapitalize="none" spellCheck={false}
-              placeholder="Foydalanuvchi nomi" required maxLength={64} aria-describedby="error" /></div>
+              placeholder={t("Foydalanuvchi nomi")} required maxLength={64} aria-describedby="error" /></div>
         </div>
         <div className="login-field">
-          <label htmlFor="login-password">Parol</label>
+          <label htmlFor="login-password">{t("Parol")}</label>
           <div className="login-v2-input"><Icon name="lock" />
             <input className="input" id="login-password" name="password" type={reveal ? "text" : "password"}
-              autoComplete="current-password" placeholder="Parolingiz" required maxLength={128} aria-describedby="error" />
+              autoComplete="current-password" placeholder={t("Parolingiz")} required maxLength={128} aria-describedby="error" />
             <button className="iconbtn" id="toggle-password" type="button"
-              aria-label={reveal ? "Parolni yashirish" : "Parolni ko‘rsatish"} aria-pressed={reveal} onClick={() => setReveal(value => !value)}>
+              aria-label={reveal ? t("Parolni yashirish") : t("Parolni ko‘rsatish")} aria-pressed={reveal} onClick={() => setReveal(value => !value)}>
               <Icon name={reveal ? "eye-off" : "eye"} />
             </button></div>
         </div>
         <div className="login-error" id="error" role="alert" hidden={!message}>{message}</div>
         <button className="login-submit" type="submit" disabled={pending || !session}>
-          <Icon name="arrow-right" /><span id="submit-text">{pending ? "Kirilmoqda…" : "Kirish"}</span>
+          <Icon name="arrow-right" /><span id="submit-text">{pending ? t("Kirilmoqda…") : t("Kirish")}</span>
         </button>
       </form>
-      <p className="login-v2-note"><Icon name="check-circle" />Har bir kompaniya ma’lumotlari alohida va himoyalangan holda saqlanadi.</p>
+      <p className="login-v2-note"><Icon name="check-circle" />{t("Har bir kompaniya ma’lumotlari alohida va himoyalangan holda saqlanadi.")}</p>
     </section>
   </main>;
 }

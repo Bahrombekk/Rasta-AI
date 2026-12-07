@@ -1,3 +1,5 @@
+import { t, tServer } from "../i18n.js";
+
 export default function mountPage() {
   const $ = id => document.getElementById(id);
   const cv = $("cv"), ctx = cv.getContext("2d");
@@ -58,9 +60,9 @@ export default function mountPage() {
     const total = catalogItems.length;
     $("scopeCard").classList.toggle("on", scope !== null);
     $("scopeSummary").textContent = scope === null
-      ? `Butun katalog · ${total} ta mahsulot`
-      : scope.size ? `Faqat tanlangan ${scope.size} ta mahsulot orasidan (katalogda ${total} ta)`
-                   : "Hech narsa tanlanmagan — kamida bitta mahsulotni belgilang";
+      ? t("Butun katalog · {n} ta mahsulot", { n: total })
+      : scope.size ? t("Faqat tanlangan {n} ta mahsulot orasidan (katalogda {total} ta)", { n: scope.size, total })
+                   : t("Hech narsa tanlanmagan — kamida bitta mahsulotni belgilang");
   }
   function renderScope() {
     $("scopeCard").hidden = catalogItems.length < 2;          // bitta mahsulot bo'lsa tanlovning ma'nosi yo'q
@@ -70,17 +72,17 @@ export default function mountPage() {
     const shown = catalogItems.filter(p => !query || `${p.name} ${p.brand || ""}`.toLowerCase().includes(query));
     const brands = new Map();
     for (const p of shown) {
-      const brand = p.brand || "Brendsiz";
+      const brand = p.brand || t("Brendsiz");
       if (!brands.has(brand)) brands.set(brand, []);
       brands.get(brand).push(p);
     }
     const on = sku => scope === null || scope.has(sku);
     $("scopeList").innerHTML = shown.length ? [...brands].map(([brand, items]) => `
       <div class="scope-brand"><span>${esc(brand)}</span>
-        <button class="btn ghost" type="button" data-brand="${esc(brand)}">${items.every(p => on(p.sku_id)) ? "Olib tashlash" : "Belgilash"}</button></div>
+        <button class="btn ghost" type="button" data-brand="${esc(brand)}">${items.every(p => on(p.sku_id)) ? t("Olib tashlash") : t("Belgilash")}</button></div>
       ${items.map(p => `<label class="scope-row"><input type="checkbox" data-sku="${esc(p.sku_id)}"${on(p.sku_id) ? " checked" : ""}>
         ${p.thumb ? `<img class="th" src="${p.thumb}" alt="" loading="lazy">` : '<span class="th"></span>'}<span class="nm">${esc(p.name)}</span></label>`).join("")}`).join("")
-      : '<p class="analysis-help">Hech narsa topilmadi.</p>';
+      : `<p class="analysis-help">${t("Hech narsa topilmadi.")}</p>`;
     const apply = skus => {
       for (const sku of skus.keys) {
         if (scope === null) scope = new Set(catalogItems.map(p => p.sku_id));
@@ -104,7 +106,7 @@ export default function mountPage() {
   $("wideBtn").onclick = () => {
     const wide = $("work").classList.toggle("wide");
     $("wideBtn").setAttribute("aria-pressed", String(wide));
-    $("wideBtn").querySelector("span").textContent = wide ? "Kichraytirish" : "Kattalashtirish";
+    $("wideBtn").querySelector("span").textContent = wide ? t("Kichraytirish") : t("Kattalashtirish");
     $("wideBtn").querySelector("svg").innerHTML = rastaIconPath(wide ? "shrink" : "expand");
     requestAnimationFrame(() => { draw(); $("work").scrollIntoView({ block: "nearest" }); });
   };
@@ -112,7 +114,7 @@ export default function mountPage() {
     const open = $("scopeBody").hidden;
     $("scopeBody").hidden = !open;
     $("scopeToggle").setAttribute("aria-expanded", String(open));
-    $("scopeToggle").textContent = open ? "Yopish" : "Tanlash";
+    $("scopeToggle").textContent = open ? t("Yopish") : t("Tanlash");
     if (open) renderScope();
   };
   $("scopeSearch").oninput = renderScope;
@@ -127,37 +129,43 @@ export default function mountPage() {
     $("why").hidden = !why;
     if (!why) return;
     const pct = value => Math.round(value * 100) + "%";
-    const near = why.n ? `eng yaqin mahsulot — ${why.n}, o‘xshashlik ${pct(why.sc)} (chegara ${pct(why.tau)})` : "";
+    const near = why.n ? t("eng yaqin mahsulot — {name}, o‘xshashlik {score} (chegara {limit})", { name: why.n, score: pct(why.sc), limit: pct(why.tau) }) : "";
     const checked = !why.lc ? "" : why.lc.startsWith("support:")
-      ? ` Yozuv tekshirildi: qadoqda «${why.lc.slice(8)}» o‘qildi — mos.`
-      : " Yozuv bo‘yicha tekshirildi, lekin aniq matn o‘qilmadi — ko‘rinishi bo‘yicha qoldirildi.";
+      ? " " + t("Yozuv tekshirildi: qadoqda «{text}» o‘qildi — mos.", { text: why.lc.slice(8) })
+      : " " + t("Yozuv bo‘yicha tekshirildi, lekin aniq matn o‘qilmadi — ko‘rinishi bo‘yicha qoldirildi.");
     $("whyText").textContent = ({
-      ok: `Tanildi: ${why.n}. O‘xshashlik ${pct(why.sc)}, chegara ${pct(why.tau)}.${checked}`,
-      family: `${why.n} umumiy hisobiga qo‘shildi. Katalogda bu brend bitta yozuv bilan yuritiladi.${checked}`,
-      family_context: `${why.n} umumiy hisobiga qo‘shildi. Yonidagi tanilgan mahsulotga o‘xshashligi ham hisobga olindi.${checked}`,
-      text: `Yorliqdagi yozuv bo‘yicha aniqlandi: ${why.n}${why.w ? ` (o‘qilgan: «${why.w}»)` : ""}. Brend ko‘rinishidan tanilgan, o‘xshashlik ${pct(why.sc)}.`,
-      context: `Qo‘shni mahsulotlarga qarab tanildi: ${why.n} (o‘xshashlik ${pct(why.sc)}, chegara ${pct(why.tau)}).${checked}`,
-      variant: `${why.n} ga o‘xshaydi (o‘xshashlik ${pct(why.sc)}), lekin rangi farq qiladi (rang mosligi ${pct(why.c ?? 0)}). Bu shu mahsulotning boshqa ta’mi yoki turi bo‘lishi mumkin — alohida mahsulot sifatida qo‘shing.`,
-      label: `Tanilmadi: ko‘rinishi ${why.n} ga o‘xshaydi (o‘xshashlik ${pct(why.sc)}), lekin qadoqda${why.w ? ` «${why.w}»` : " boshqa so‘z"} yozilgan — bu boshqa mahsulot.`,
-      label_brand: `Faqat brend aniqlandi: brend yozuvi ${why.n} bilan bir xil, lekin qadoqda${why.w ? ` «${why.w}»` : " boshqa nom"} yozilgan — shu brendning boshqa mahsuloti.`,
-      label_flavor: `Boshqa ta’m aniqlandi. Yorliqda «${why.w}» o‘qildi. Katalogdagi eng yaqin mahsulot — ${why.n}.`,
-      label_volume: `Boshqa hajm aniqlandi. Yorliqda ${why.w} o‘qildi. Katalogdagi eng yaqin mahsulot — ${why.n}.`,
-      brand_text: `Brend yozuv bo‘yicha aniqlandi: «${why.w}». Ta’mi yoki mahsulot turi aniqlanmagan — brend hisobiga qo‘shildi.`,
-      brand: `Brend aniqlandi. Ta’m yoki hajmni ishonchli ajratish uchun dalil yetarli emas.`,
-      brand_context: `${why.brand} deb tanildi. Shu klasterdagi tanilgan qadoqlar bilan mos. Ta’mi yoki hajmi noaniq.`,
-      empty: "Katalog bo‘sh — taqqoslash uchun mahsulot yo‘q.",
-      low: `Tanilmadi: ${near}. Bu mahsulot katalogda yo‘q yoki uning namunasi yetarli emas.`,
-      weak: `Tanilmadi: ${near}, lekin bu asosan rangi va shakli o‘xshagani uchun — yorlig‘i va ko‘rinishi mos emas (${pct(why.e ?? 0)}).`,
-      color: `Tanilmadi: ${near}, lekin rangi mos kelmadi (${pct(why.c ?? 0)}).`,
-      other: `Tanilmadi: ${near}, lekin u katalogda yo‘q boshqa mahsulotga ko‘proq o‘xshaydi.`,
-      ambiguous: `Tanilmadi: ${near}, lekin ikkinchi nomzoddan farqi juda kichik (${pct(why.m)}).`,
-      size: `Tanilmadi: ${near}, lekin o‘lchami shu mahsulotning rasmdagi boshqa donalaridan keskin farq qiladi.`,
+      ok: t("Tanildi: {name}. O‘xshashlik {score}, chegara {limit}.", { name: why.n, score: pct(why.sc), limit: pct(why.tau) }) + checked,
+      family: t("{name} umumiy hisobiga qo‘shildi. Katalogda bu brend bitta yozuv bilan yuritiladi.", { name: why.n }) + checked,
+      family_context: t("{name} umumiy hisobiga qo‘shildi. Yonidagi tanilgan mahsulotga o‘xshashligi ham hisobga olindi.", { name: why.n }) + checked,
+      text: why.w
+        ? t("Yorliqdagi yozuv bo‘yicha aniqlandi: {name} (o‘qilgan: «{text}»). Brend ko‘rinishidan tanilgan, o‘xshashlik {score}.", { name: why.n, text: why.w, score: pct(why.sc) })
+        : t("Yorliqdagi yozuv bo‘yicha aniqlandi: {name}. Brend ko‘rinishidan tanilgan, o‘xshashlik {score}.", { name: why.n, score: pct(why.sc) }),
+      context: t("Qo‘shni mahsulotlarga qarab tanildi: {name} (o‘xshashlik {score}, chegara {limit}).", { name: why.n, score: pct(why.sc), limit: pct(why.tau) }) + checked,
+      variant: t("{name} ga o‘xshaydi (o‘xshashlik {score}), lekin rangi farq qiladi (rang mosligi {color}). Bu shu mahsulotning boshqa ta’mi yoki turi bo‘lishi mumkin — alohida mahsulot sifatida qo‘shing.", { name: why.n, score: pct(why.sc), color: pct(why.c ?? 0) }),
+      label: why.w
+        ? t("Tanilmadi: ko‘rinishi {name} ga o‘xshaydi (o‘xshashlik {score}), lekin qadoqda «{text}» yozilgan — bu boshqa mahsulot.", { name: why.n, score: pct(why.sc), text: why.w })
+        : t("Tanilmadi: ko‘rinishi {name} ga o‘xshaydi (o‘xshashlik {score}), lekin qadoqda boshqa so‘z yozilgan — bu boshqa mahsulot.", { name: why.n, score: pct(why.sc) }),
+      label_brand: why.w
+        ? t("Faqat brend aniqlandi: brend yozuvi {name} bilan bir xil, lekin qadoqda «{text}» yozilgan — shu brendning boshqa mahsuloti.", { name: why.n, text: why.w })
+        : t("Faqat brend aniqlandi: brend yozuvi {name} bilan bir xil, lekin qadoqda boshqa nom yozilgan — shu brendning boshqa mahsuloti.", { name: why.n }),
+      label_flavor: t("Boshqa ta’m aniqlandi. Yorliqda «{text}» o‘qildi. Katalogdagi eng yaqin mahsulot — {name}.", { text: why.w, name: why.n }),
+      label_volume: t("Boshqa hajm aniqlandi. Yorliqda {text} o‘qildi. Katalogdagi eng yaqin mahsulot — {name}.", { text: why.w, name: why.n }),
+      brand_text: t("Brend yozuv bo‘yicha aniqlandi: «{text}». Ta’mi yoki mahsulot turi aniqlanmagan — brend hisobiga qo‘shildi.", { text: why.w }),
+      brand: t("Brend aniqlandi. Ta’m yoki hajmni ishonchli ajratish uchun dalil yetarli emas."),
+      brand_context: t("{brand} deb tanildi. Shu klasterdagi tanilgan qadoqlar bilan mos. Ta’mi yoki hajmi noaniq.", { brand: why.brand }),
+      empty: t("Katalog bo‘sh — taqqoslash uchun mahsulot yo‘q."),
+      low: t("Tanilmadi: {near}. Bu mahsulot katalogda yo‘q yoki uning namunasi yetarli emas.", { near }),
+      weak: t("Tanilmadi: {near}, lekin bu asosan rangi va shakli o‘xshagani uchun — yorlig‘i va ko‘rinishi mos emas ({score}).", { near, score: pct(why.e ?? 0) }),
+      color: t("Tanilmadi: {near}, lekin rangi mos kelmadi ({score}).", { near, score: pct(why.c ?? 0) }),
+      other: t("Tanilmadi: {near}, lekin u katalogda yo‘q boshqa mahsulotga ko‘proq o‘xshaydi.", { near }),
+      ambiguous: t("Tanilmadi: {near}, lekin ikkinchi nomzoddan farqi juda kichik ({score}).", { near, score: pct(why.m) }),
+      size: t("Tanilmadi: {near}, lekin o‘lchami shu mahsulotning rasmdagi boshqa donalaridan keskin farq qiladi.", { near }),
     })[why.r] || "";
   }
   const gapLayers = [
-    { key: "gaps", label: "Bo‘sh joy", color: "#dc2626", dash: [6, 4] },
-    { key: "suspect_gaps", label: "Tekshirish kerak", color: "#d97706", dash: [5, 3] },
-    { key: "divider_gaps", label: "Ehtimoliy bo‘linma", color: "#64748b", dash: [3, 3] },
+    { key: "gaps", label: t("Bo‘sh joy"), color: "#dc2626", dash: [6, 4] },
+    { key: "suspect_gaps", label: t("Tekshirish kerak"), color: "#d97706", dash: [5, 3] },
+    { key: "divider_gaps", label: t("Ehtimoliy bo‘linma"), color: "#64748b", dash: [3, 3] },
   ];
 
   // ---------- rasm ----------
@@ -165,9 +173,9 @@ export default function mountPage() {
     if (!f || (agent && !activeVisit)) return;
     const error = $("fileErr");
     error.hidden = false;
-    if (f.size > 20 * 1024 * 1024) { error.textContent = "Fayl 20 MB dan katta."; return; }
+    if (f.size > 20 * 1024 * 1024) { error.textContent = t("Fayl 20 MB dan katta."); return; }
     if (!["image/jpeg", "image/png", "image/webp"].includes(f.type)) {
-      error.textContent = "JPG, PNG yoki WebP rasm tanlang."; return;
+      error.textContent = t("JPG, PNG yoki WebP rasm tanlang."); return;
     }
     error.hidden = true;
     const next = new Image();
@@ -178,7 +186,7 @@ export default function mountPage() {
       if (pendingImage !== next) return;
       if (next.naturalWidth * next.naturalHeight > 50_000_000) {
         error.hidden = false;
-        error.textContent = "Rasm o‘lchami 50 megapikseldan katta.";
+        error.textContent = t("Rasm o‘lchami 50 megapikseldan katta.");
         return;
       }
       analysis?.abort();
@@ -199,7 +207,7 @@ export default function mountPage() {
       URL.revokeObjectURL(url);
       if (pendingImage !== next) return;
       error.hidden = false;
-      error.textContent = "Rasmni ochib bo‘lmadi. Boshqa fayl tanlang.";
+      error.textContent = t("Rasmni ochib bo‘lmadi. Boshqa fayl tanlang.");
     };
     next.src = url;
   }
@@ -209,8 +217,8 @@ export default function mountPage() {
     input.onchange = e => { pick(e.target.files[0]); e.target.value = ""; };
   }
   const drop = $("drop");
-  ["dragover", "dragenter"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add("over"); }));
-  ["dragleave", "drop"].forEach(t => drop.addEventListener(t, () => drop.classList.remove("over")));
+  ["dragover", "dragenter"].forEach(type => drop.addEventListener(type, e => { e.preventDefault(); drop.classList.add("over"); }));
+  ["dragleave", "drop"].forEach(type => drop.addEventListener(type, () => drop.classList.remove("over")));
   document.addEventListener("dragover", e => e.preventDefault());
   document.addEventListener("drop", e => { e.preventDefault(); if (e.dataTransfer.files[0]) pick(e.dataTransfer.files[0]); });
   $("newBtn").onclick = () => { $("file").value = ""; $("file").click(); };
@@ -300,10 +308,10 @@ export default function mountPage() {
     cv.classList.toggle("draw", drawing);
     $("zoneBtn").hidden = drawing || closed;
     $("zoneClear").hidden = !(drawing || closed);
-    $("zoneClear").lastChild.textContent = closed ? " Zonani olib tashlash" : " Bekor qilish";
+    $("zoneClear").lastChild.textContent = " " + (closed ? t("Zonani olib tashlash") : t("Bekor qilish"));
     $("zoneHint").textContent = drawing
-      ? (pts.length < 3 ? "Muzlatgich/javon burchaklarini bosing" : "Yopish uchun birinchi nuqtani bosing")
-      : (closed ? "Faqat zona ichi tahlil qilinadi" : "");
+      ? (pts.length < 3 ? t("Muzlatgich/javon burchaklarini bosing") : t("Yopish uchun birinchi nuqtani bosing"))
+      : (closed ? t("Faqat zona ichi tahlil qilinadi") : "");
   }
   function resetResult() {
     analysis?.abort();
@@ -352,9 +360,9 @@ export default function mountPage() {
   // ---------- tahlil ----------
   async function analyze(btn) {
     if (!file || btn.disabled || (analysis && !analysis.signal.aborted)) return;
-    if (drawing) { $("err").textContent = "Zonani yoping yoki bekor qiling."; return; }
+    if (drawing) { $("err").textContent = t("Zonani yoping yoki bekor qiling."); return; }
     if (scope !== null && !scope.size) {
-      $("err").textContent = "Qidiruv doirasida kamida bitta mahsulot belgilang yoki “Hammasi”ni bosing.";
+      $("err").textContent = t("Qidiruv doirasida kamida bitta mahsulot belgilang yoki “Hammasi”ni bosing.");
       $("pre").hidden = false; return;
     }
     const fd = new FormData(); fd.append("image", file);
@@ -367,10 +375,10 @@ export default function mountPage() {
     analysis?.abort();
     const request = new AbortController();
     analysis = request;
-    const old = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Tahlil qilinmoqda…';
+    const old = btn.innerHTML; btn.disabled = true; btn.innerHTML = `<span class="spin"></span> ${esc(t("Tahlil qilinmoqda…"))}`;
     const step = document.querySelector('.analysis-flow [data-phase="result"]');
     const stepName = step.lastChild.textContent;
-    step.lastChild.textContent = "Tahlil qilinmoqda…";
+    step.lastChild.textContent = t("Tahlil qilinmoqda…");
     phase("result");
     $("busy").hidden = false;
     $("cancelAnalysis").onclick = () => request.abort();
@@ -379,20 +387,20 @@ export default function mountPage() {
     let expected = 7000;
     try { expected = Number(localStorage.getItem("rasta-analyze-ms")) || expected; } catch (e) {}
     const loader = window.rastaLoader(cv.parentElement, [
-      "Rasm yuklanmoqda", "Mahsulotlar aniqlanmoqda", "Qatorlar va bo‘sh joylar belgilanmoqda",
-      "Katalog bilan solishtirilmoqda", "Yozuvlar va guruhlar tekshirilmoqda", "Natija hisoblanmoqda"],
+      t("Rasm yuklanmoqda"), t("Mahsulotlar aniqlanmoqda"), t("Qatorlar va bo‘sh joylar belgilanmoqda"),
+      t("Katalog bilan solishtirilmoqda"), t("Yozuvlar va guruhlar tekshirilmoqda"), t("Natija hisoblanmoqda")],
       { scan: true, live: true, frame: cv, expected, weights: [1, 3, 1, 3, 3, 1] });
     reveal(cv.parentElement, "center");          // telefonda rasm tugmadan pastda turadi — jarayon ko'rinsin
     let succeeded = false;
     try {
       const r = await rastaFetch("/api/analyze", { method: "POST", body: fd, signal: request.signal });
       const d = await r.json().catch(() => null);
-      if (!r.ok || !d) throw new Error(typeof d?.detail === "string" ? d.detail : "Tahlilni yakunlab bo‘lmadi.");
+      if (!r.ok || !d) throw new Error(typeof d?.detail === "string" ? tServer(d.detail) : t("Tahlilni yakunlab bo‘lmadi."));
       succeeded = true;
       if (!request.signal.aborted) show(d);
     } catch (e) {
       if (!request.signal.aborted) {
-        $("err").textContent = e.message || "Server bilan bog‘lanib bo‘lmadi.";
+        $("err").textContent = e.message || t("Server bilan bog‘lanib bo‘lmadi.");
         $("pre").hidden = false;
       }
     } finally {
@@ -481,7 +489,7 @@ export default function mountPage() {
           colors: Object.fromEntries(s.products.map(p => [p.sku_id, p.color])) };
     hl = null; hlGroup = null; showBoxes = true; $("boxesBtn").classList.add("on");
     $("wideBtn").hidden = false;
-    $("scopeBody").hidden = true; $("scopeToggle").textContent = "Tanlash"; $("scopeToggle").setAttribute("aria-expanded", "false");
+    $("scopeBody").hidden = true; $("scopeToggle").textContent = t("Tanlash"); $("scopeToggle").setAttribute("aria-expanded", "false");
     groupsUi();
     flavourUi();
     const unknownGroups = R.groups.length + (R.data.flavours || []).length;
@@ -501,34 +509,34 @@ export default function mountPage() {
     const shelfBrands = (s.brands || []).filter(brand => brand.brand !== "?").sort((a, b) => b.share_pct - a.share_pct);
     const rowCount = Array.isArray(s.rows) ? s.rows.length : Number(s.rows) || 0;
     const tiles = [
-      kpi("box", "Mahsulotlar", s.num_products, { sub: rowCount ? `${rowCount} ta qatorda` : "rasmda topildi" }),
-      kpi("check", "SKU tanildi", `${exactRate}<small>%</small>`, { meter: exactRate, sub: `${exactCount} ta mahsulot aniq tanildi`,
+      kpi("box", t("Mahsulotlar"), s.num_products, { sub: rowCount ? t("{n} ta qatorda", { n: rowCount }) : t("rasmda topildi") }),
+      kpi("check", t("SKU tanildi"), `${exactRate}<small>%</small>`, { meter: exactRate, sub: t("{n} ta mahsulot aniq tanildi", { n: exactCount }),
         tone: exactRate >= 80 ? "good" : exactRate < 40 ? "warn" : "" }),
-      kpi("layers", "Brendlar", shelfBrands.length, { sub: shelfBrands.length
-        ? `${esc(shelfBrands[0].brand)} · ${Math.round(shelfBrands[0].share_pct)}% ulush` : "brend tanilmadi" }),
-      kpi("search", "Katalogda yo‘q", s.num_unknown, { tab: "unknown", tone: s.num_unknown ? "warn" : "",
-        sub: unknownGroups ? `${unknownGroups} ta guruh — nom berish` : s.num_unknown ? "yakka mahsulotlar" : "hammasi katalogda" }),
+      kpi("layers", t("Brendlar"), shelfBrands.length, { sub: shelfBrands.length
+        ? t("{brand} · {pct}% ulush", { brand: esc(shelfBrands[0].brand), pct: Math.round(shelfBrands[0].share_pct) }) : t("brend tanilmadi") }),
+      kpi("search", t("Katalogda yo‘q"), s.num_unknown, { tab: "unknown", tone: s.num_unknown ? "warn" : "",
+        sub: unknownGroups ? t("{n} ta guruh — nom berish", { n: unknownGroups }) : s.num_unknown ? t("yakka mahsulotlar") : t("hammasi katalogda") }),
     ];
     if (s.fill_pct !== null && s.fill_pct !== undefined)
-      tiles.push(kpi("layers", "Qatorlar bandligi", `${Math.round(s.fill_pct)}<small>%</small>`,
-        { meter: s.fill_pct, tone: s.fill_pct < 50 ? "bad" : "", sub: "belgilangan zona bo‘yicha" }));
+      tiles.push(kpi("layers", t("Qatorlar bandligi"), `${Math.round(s.fill_pct)}<small>%</small>`,
+        { meter: s.fill_pct, tone: s.fill_pct < 50 ? "bad" : "", sub: t("belgilangan zona bo‘yicha") }));
     const oosAvailable = s.oos_status === "estimated" || s.oos_gaps > 0;
-    tiles.push(kpi("empty", "Bo‘sh o‘rin", oosAvailable ? s.oos_facings : "—", { tone: s.oos_facings ? "bad" : "",
-      sub: oosAvailable ? (s.oos_gaps ? `${s.oos_gaps} ta joyda, taxminiy` : "bo‘sh joy topilmadi") : "baholab bo‘lmadi" }));
+    tiles.push(kpi("empty", t("Bo‘sh o‘rin"), oosAvailable ? s.oos_facings : "—", { tone: s.oos_facings ? "bad" : "",
+      sub: oosAvailable ? (s.oos_gaps ? t("{n} ta joyda, taxminiy", { n: s.oos_gaps }) : t("bo‘sh joy topilmadi")) : t("baholab bo‘lmadi") }));
     $("kpis").innerHTML = tiles.join("");
-    $("resultMeta").textContent = `${file?.name || "Rasm"}${s.time_ms ? ` · ${(s.time_ms / 1000).toFixed(1)} s da tahlil qilindi` : ""}`;
+    $("resultMeta").textContent = `${file?.name || t("Rasm")}${s.time_ms ? " · " + t("{s} s da tahlil qilindi", { s: (s.time_ms / 1000).toFixed(1) }) : ""}`;
 
     const ps = s.products;
     $("shareCard").hidden = !ps.length;
     $("donut").innerHTML = donut(ps, s.unknown_share_pct) +
       `<text x="60" y="57" text-anchor="middle" font-size="22" font-weight="700" fill="var(--ink)">${ps.length}</text>
-       <text x="60" y="74" text-anchor="middle" font-size="10" fill="var(--muted)">mahsulot turi</text>`;
+       <text x="60" y="74" text-anchor="middle" font-size="10" fill="var(--muted)">${t("mahsulot turi")}</text>`;
     const top = ps.slice(0, 5);
     $("legend").innerHTML = top.map(p => `<div class="prow" data-sku="${esc(p.sku_id)}" style="grid-template-columns:minmax(0,1fr) auto;padding:5px 8px">
         <div class="nm" style="font-weight:550;font-size:13.5px"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}</div>
         <div class="r"><b style="font-size:13.5px">${Math.round(p.share_pct)}%</b></div></div>`).join("") +
-      (ps.length > 5 ? `<div class="sub" style="padding:4px 8px;color:var(--muted);font-size:12.5px">+ yana ${ps.length - 5} ta</div>` : "") +
-      (s.unknown_share_pct > 0.5 ? `<div class="prow" style="grid-template-columns:minmax(0,1fr) auto;padding:5px 8px"><div class="nm" style="font-weight:500;font-size:13.5px;color:var(--muted)"><span class="dot" style="background:var(--border-strong)"></span>SKU aniqlanmagan</div><div class="r" style="color:var(--muted);font-size:13.5px">${Math.round(s.unknown_share_pct)}%</div></div>` : "");
+      (ps.length > 5 ? `<div class="sub" style="padding:4px 8px;color:var(--muted);font-size:12.5px">${t("+ yana {n} ta", { n: ps.length - 5 })}</div>` : "") +
+      (s.unknown_share_pct > 0.5 ? `<div class="prow" style="grid-template-columns:minmax(0,1fr) auto;padding:5px 8px"><div class="nm" style="font-weight:500;font-size:13.5px;color:var(--muted)"><span class="dot" style="background:var(--border-strong)"></span>${t("SKU aniqlanmagan")}</div><div class="r" style="color:var(--muted);font-size:13.5px">${Math.round(s.unknown_share_pct)}%</div></div>` : "");
 
     const max = Math.max(1, ...ps.map(p => p.share_pct));
     const productRow = p => `
@@ -539,7 +547,7 @@ export default function mountPage() {
           <div class="sub">${esc(p.brand || "—")}</div>
           <div class="bar"><i style="width:${100 * p.share_pct / max}%;background:${p.color}"></i></div>
         </div>
-        <div class="r"><b>${p.facings} ta</b><div>${p.share_pct.toFixed(1)}%</div></div>
+        <div class="r"><b>${t("{n} ta", { n: p.facings })}</b><div>${p.share_pct.toFixed(1)}%</div></div>
       </div>`;
     const brands = (s.brands || []).filter(brand => brand.brand !== "?").map(brand => ({
       ...brand,
@@ -550,18 +558,18 @@ export default function mountPage() {
     const otherFlavorCount = Math.max(0, (s.num_other_flavor || 0) -
       brands.reduce((count, brand) => count + (brand.other_flavor_facings || 0), 0));
     const countRow = (label, count) => count ? `<div class="prow" style="grid-template-columns:minmax(0,1fr) auto">
-      <div class="sub">${label}</div><div class="r">${count} ta</div></div>` : "";
-    $("plTitle").textContent = brands.length || otherFlavorCount ? "Brendlar va variantlar" : "Mahsulotlar";
+      <div class="sub">${label}</div><div class="r">${t("{n} ta", { n: count })}</div></div>` : "";
+    $("plTitle").textContent = brands.length || otherFlavorCount ? t("Brendlar va variantlar") : t("Mahsulotlar");
     $("plist").innerHTML = brands.length || otherProducts.length || otherFlavorCount ? brands.map(brand => `
       <div class="prow" style="grid-template-columns:minmax(0,1fr) auto">
         <div class="nm"><strong>${esc(brand.brand)}</strong></div>
-        <div class="r"><b>${brand.facings} ta jami</b></div>
+        <div class="r"><b>${t("{n} ta jami", { n: brand.facings })}</b></div>
       </div>
       ${brand.products.map(productRow).join("")}
-      ${countRow("Boshqa ta’m", brand.other_flavor_facings)}
-      ${countRow("Ta’mi yoki hajmi noaniq", Math.max(0, brand.unresolved_facings - (brand.other_flavor_facings || 0)))}
-      `).join("") + otherProducts.map(productRow).join("") + countRow("Boshqa ta’m · brend noaniq", otherFlavorCount)
-      : `<div class="empty">Katalogdagi mahsulotlar topilmadi.${canTeach ? '<br><a href="/admin">Mahsulot qo‘shish →</a>' : ''}</div>`;
+      ${countRow(t("Boshqa ta’m"), brand.other_flavor_facings)}
+      ${countRow(t("Ta’mi yoki hajmi noaniq"), Math.max(0, brand.unresolved_facings - (brand.other_flavor_facings || 0)))}
+      `).join("") + otherProducts.map(productRow).join("") + countRow(t("Boshqa ta’m · brend noaniq"), otherFlavorCount)
+      : `<div class="empty">${t("Katalogdagi mahsulotlar topilmadi.")}${canTeach ? `<br><a href="/admin">${t("Mahsulot qo‘shish →")}</a>` : ""}</div>`;
 
     document.querySelectorAll("[data-sku]").forEach(el => {
       if (!el.dataset.sku) return;
@@ -570,18 +578,18 @@ export default function mountPage() {
     });
 
     const notes = [];
-    if (canTeach) notes.push(["poly", "Mahsulotni rasmda bosib tanlang va katalogga qo‘shing."]);
-    if (d.label_check === "disabled") notes.push(["alert", "Yorliqni o‘qish xizmati ulanmagan. Qadoqdagi ta’m va hajm yozuvi tekshirilmadi.", "warn"]);
-    if (d.label_check === "skipped") notes.push(["alert", "Yozuv o‘qish xizmati javob bermadi — qadoqdagi yozuv bo‘yicha tekshiruv bu tahlilda o‘tkazilmadi. Katalogga o‘xshash, lekin boshqa mahsulotlar tanilgan bo‘lishi mumkin.", "warn"]);
-    if (d.label_check === "outdated") notes.push(["alert", "Yozuv o‘qish xizmati eski versiyada — qadoqdagi yozuv bo‘yicha tekshiruv ishlamayapti. Serverda “docker compose --profile ocr up -d --build” ni bajaring.", "warn"]);
-    if (d.scope) notes.push(["info", `Qidiruv faqat tanlangan ${d.scope} ta mahsulot orasidan o‘tkazildi — katalogdagi boshqa mahsulotlar bu tahlilda tanilmaydi.`]);
-    if (s.num_variant > 0) notes.push(["info", `${s.num_variant} ta mahsulot katalogdagiga o‘xshaydi, lekin rangi farq qiladi (sariq uzuq ramka) — boshqa ta’m bo‘lishi mumkin. Ustiga bosib ko‘ring.`]);
-    if (s.num_unknown > 0) notes.push(["info", `${s.num_unknown} ta mahsulotning SKU’si aniqlanmadi.`]);
-    if (s.oos_status === "limited_scene") notes.push(["alert", "Bo‘sh o‘rinlarni aniqroq baholash uchun javonni old tomondan suratga oling yoki zona belgilang.", "warn"]);
-    if (s.oos_status === "insufficient_products") notes.push(["info", "Bo‘sh o‘rinlar bahosi uchun kamida bitta qatorda ikki mahsulot aniqlanishi kerak."]);
-    if (s.area_fill_pct != null) notes.push(["layers", `Belgilangan maydonning ${s.area_fill_pct}% qismida mahsulot aniqlandi.`]);
-    if (s.row_fill && s.row_fill.length) notes.push(["layers", "Qatorlar bo'yicha to'ldirilganlik (yuqoridan): " + s.row_fill.map(v => Math.round(v) + "%").join(" · ")]);
-    $("notes").innerHTML = notes.map(([ic, t, c]) => `<div class="note ${c || ""}">${icon(ic)}<div>${t}</div></div>`).join("");
+    if (canTeach) notes.push(["poly", t("Mahsulotni rasmda bosib tanlang va katalogga qo‘shing.")]);
+    if (d.label_check === "disabled") notes.push(["alert", t("Yorliqni o‘qish xizmati ulanmagan. Qadoqdagi ta’m va hajm yozuvi tekshirilmadi."), "warn"]);
+    if (d.label_check === "skipped") notes.push(["alert", t("Yozuv o‘qish xizmati javob bermadi — qadoqdagi yozuv bo‘yicha tekshiruv bu tahlilda o‘tkazilmadi. Katalogga o‘xshash, lekin boshqa mahsulotlar tanilgan bo‘lishi mumkin."), "warn"]);
+    if (d.label_check === "outdated") notes.push(["alert", t("Yozuv o‘qish xizmati eski versiyada — qadoqdagi yozuv bo‘yicha tekshiruv ishlamayapti. Serverda “docker compose --profile ocr up -d --build” ni bajaring."), "warn"]);
+    if (d.scope) notes.push(["info", t("Qidiruv faqat tanlangan {n} ta mahsulot orasidan o‘tkazildi — katalogdagi boshqa mahsulotlar bu tahlilda tanilmaydi.", { n: d.scope })]);
+    if (s.num_variant > 0) notes.push(["info", t("{n} ta mahsulot katalogdagiga o‘xshaydi, lekin rangi farq qiladi (sariq uzuq ramka) — boshqa ta’m bo‘lishi mumkin. Ustiga bosib ko‘ring.", { n: s.num_variant })]);
+    if (s.num_unknown > 0) notes.push(["info", t("{n} ta mahsulotning SKU’si aniqlanmadi.", { n: s.num_unknown })]);
+    if (s.oos_status === "limited_scene") notes.push(["alert", t("Bo‘sh o‘rinlarni aniqroq baholash uchun javonni old tomondan suratga oling yoki zona belgilang."), "warn"]);
+    if (s.oos_status === "insufficient_products") notes.push(["info", t("Bo‘sh o‘rinlar bahosi uchun kamida bitta qatorda ikki mahsulot aniqlanishi kerak.")]);
+    if (s.area_fill_pct != null) notes.push(["layers", t("Belgilangan maydonning {pct}% qismida mahsulot aniqlandi.", { pct: s.area_fill_pct })]);
+    if (s.row_fill && s.row_fill.length) notes.push(["layers", t("Qatorlar bo'yicha to'ldirilganlik (yuqoridan):") + " " + s.row_fill.map(v => Math.round(v) + "%").join(" · ")]);
+    $("notes").innerHTML = notes.map(([ic, text, c]) => `<div class="note ${c || ""}">${icon(ic)}<div>${text}</div></div>`).join("");
 
     $("pre").hidden = true; $("res").hidden = false; $("resultBar").hidden = false; $("boxesBtn").hidden = false;
     draw();
@@ -600,10 +608,10 @@ export default function mountPage() {
       const { stores } = await rastaJson("/api/stores");
       if (R?.report_id !== reportId) return;
       const available = visitStoreId ? stores.filter(store => store.id === visitStoreId) : stores;
-      sendForm.elements.store.replaceChildren(new Option("Do‘konni tanlang", ""), ...available.map(store => new Option(store.name, store.id)));
+      sendForm.elements.store.replaceChildren(new Option(t("Do‘konni tanlang"), ""), ...available.map(store => new Option(store.name, store.id)));
       if (available.length === 1) sendForm.elements.store.value = String(available[0].id);
       $("sendBtn").disabled = available.length === 0;
-      if (!available.length) $("sendError").textContent = "Do‘kon biriktirilishini korxona adminidan tekshirtiring.";
+      if (!available.length) $("sendError").textContent = t("Do‘kon biriktirilishini korxona adminidan tekshirtiring.");
     } catch (error) {
       if (R?.report_id === reportId) $("sendError").textContent = error.message;
     }
@@ -641,7 +649,7 @@ export default function mountPage() {
         products = response.ok ? (await response.json()).products : [];
       } catch (e) { products = []; }
       $("teachSku").innerHTML = products.map(p => `<option value="${esc(p.sku_id)}">${esc(p.name)}${p.brand ? " · " + esc(p.brand) : ""}</option>`).join("")
-        + `<option value="__new">+ Yangi mahsulot</option>`;
+        + `<option value="__new">${t("+ Yangi mahsulot")}</option>`;
       $("teachNew").hidden = $("teachSku").value !== "__new";
     })().finally(() => { productsLoading = null; });
   }
@@ -664,15 +672,15 @@ export default function mountPage() {
     $("groupsCard").hidden = !R.groups.length;
     if (!R.groups.length) return;
     const shown = R.groups.slice(0, 12), boxes = R.groups.reduce((sum, list) => sum + list.length, 0);
-    $("groupsTitle").textContent = `Katalogda yo‘q · ${R.groups.length} guruh`;
-    $("groupsHelp").textContent = `Bir-biriga o‘xshash ${boxes} ta quti guruhlandi.`
-      + (canTeach ? " Guruhni bosing — hamma qutisi tanlanadi, nom bersangiz katalogga qo‘shiladi." : "");
+    $("groupsTitle").textContent = t("Katalogda yo‘q · {n} guruh", { n: R.groups.length });
+    $("groupsHelp").textContent = t("Bir-biriga o‘xshash {n} ta quti guruhlandi.", { n: boxes })
+      + (canTeach ? " " + t("Guruhni bosing — hamma qutisi tanlanadi, nom bersangiz katalogga qo‘shiladi.") : "");
     $("groups").innerHTML = shown.map((list, g) => `
       <button class="group-tile" type="button" data-group="${g}" aria-pressed="false"
-        aria-label="O‘xshash mahsulotlar guruhi: ${list.length} ta quti" title="${list.length} ta o‘xshash quti">
+        aria-label="${t("O‘xshash mahsulotlar guruhi: {n} ta quti", { n: list.length })}" title="${t("{n} ta o‘xshash quti", { n: list.length })}">
         <canvas width="112" height="112" aria-hidden="true"></canvas><b>${list.length}</b>
       </button>`).join("")
-      + (R.groups.length > shown.length ? `<p class="group-more">+ yana ${R.groups.length - shown.length} ta kichik guruh</p>` : "");
+      + (R.groups.length > shown.length ? `<p class="group-more">${t("+ yana {n} ta kichik guruh", { n: R.groups.length - shown.length })}</p>` : "");
     const imageScale = [img.naturalWidth / R.data.size[0], img.naturalHeight / R.data.size[1]];
     $("groups").querySelectorAll("[data-group]").forEach(row => {
       const g = Number(row.dataset.group), list = R.groups[g];
@@ -702,16 +710,16 @@ export default function mountPage() {
     if (!flavours.length) return;
     const byBrand = new Map();
     flavours.forEach(group => byBrand.set(group.brand, [...(byBrand.get(group.brand) || []), group]));
-    $("flavourTitle").textContent = `Brend ta‘mlari · ${byBrand.size} brend`;
-    $("flavourHelp").textContent = "Brendi aniq, lekin ta’mi aniqlanmagan qutilar ta’mi bo‘yicha guruhlandi."
-      + (canTeach ? " Ta’mni bossangiz hamma qutisi tanlanadi, nom bersangiz alohida mahsulot bo‘ladi." : "");
+    $("flavourTitle").textContent = t("Brend ta‘mlari · {n} brend", { n: byBrand.size });
+    $("flavourHelp").textContent = t("Brendi aniq, lekin ta’mi aniqlanmagan qutilar ta’mi bo‘yicha guruhlandi.")
+      + (canTeach ? " " + t("Ta’mni bossangiz hamma qutisi tanlanadi, nom bersangiz alohida mahsulot bo‘ladi.") : "");
     const cap = text => text ? text[0].toUpperCase() + text.slice(1) : "";
     $("flavours").innerHTML = [...byBrand].map(([brand, groups]) => `
-      <div class="flavour-brand"><div class="scope-brand"><span>${esc(brand)}</span><span>${groups.reduce((sum, g) => sum + g.boxes.length, 0)} ta · ${groups.length} ta‘m</span></div>
+      <div class="flavour-brand"><div class="scope-brand"><span>${esc(brand)}</span><span>${t("{n} ta · {flavours} ta‘m", { n: groups.reduce((sum, g) => sum + g.boxes.length, 0), flavours: groups.length })}</span></div>
         <div class="group-grid">${groups.map(group => `
           <button class="group-tile" type="button" data-flavour="${group.id}" aria-pressed="false"
-            aria-label="${esc(brand)} ${esc(group.label || "ta‘mi noma‘lum")}: ${group.boxes.length} ta quti"
-            title="${esc(group.label || "ta‘mi o‘qilmagan")} · ${group.boxes.length} ta quti">
+            aria-label="${esc(brand)} ${esc(group.label || t("ta‘mi noma‘lum"))}: ${t("{n} ta quti", { n: group.boxes.length })}"
+            title="${esc(group.label || t("ta‘mi o‘qilmagan"))} · ${t("{n} ta quti", { n: group.boxes.length })}">
             <canvas width="112" height="112" aria-hidden="true"></canvas><b>${group.boxes.length}</b>
             ${group.label ? `<i class="tile-label">${esc(cap(group.label))}</i>` : ""}
           </button>`).join("")}</div></div>`).join("");
@@ -746,7 +754,7 @@ export default function mountPage() {
       const list = R?.data?.flavours?.find(g => g.id === Number(tile.dataset.flavour))?.boxes || [];
       tile.setAttribute("aria-pressed", String(list.length > 0 && list.every(i => sel.has(i))));
     });
-    $("teachTitle").textContent = `Tanlangan: ${sel.size} ta mahsulot`;
+    $("teachTitle").textContent = t("Tanlangan: {n} ta mahsulot", { n: sel.size });
     $("teachErr").textContent = "";
     if (sel.size >= 1 && !products.length) loadProducts();
     if (sel.size && R) {                       // tanlangan qutilar tanilgan bo'lsa — o'sha mahsulotni oldindan tanlash
@@ -759,25 +767,25 @@ export default function mountPage() {
     const fd = new FormData(); fd.append("image", file);
     fd.append("boxes", JSON.stringify([...sel].map(i => R.detections[i].b)));
     if ($("teachSku").value === "__new") {
-      if (!$("teachName").value.trim()) { $("teachErr").textContent = "Mahsulot nomini kiriting."; return; }
+      if (!$("teachName").value.trim()) { $("teachErr").textContent = t("Mahsulot nomini kiriting."); return; }
       fd.append("name", $("teachName").value); fd.append("brand", $("teachBrand").value);
     } else fd.append("sku_id", $("teachSku").value);
-    const b = $("teachGo"); b.disabled = true; b.innerHTML = '<span class="spin"></span> Qo\'shilmoqda…';
-    const loader = window.rastaLoader($("teach"), ["Namuna o‘qilmoqda", "Belgilar ajratilmoqda", "Katalogga qo‘shilmoqda"]);
+    const b = $("teachGo"); b.disabled = true; b.innerHTML = `<span class="spin"></span> ${esc(t("Qo'shilmoqda…"))}`;
+    const loader = window.rastaLoader($("teach"), [t("Namuna o‘qilmoqda"), t("Belgilar ajratilmoqda"), t("Katalogga qo‘shilmoqda")]);
     try {
       let r = await rastaFetch("/api/teach", { method: "POST", body: fd, headers: token() ? { "X-Admin-Token": token() } : {} });
       if (r.status === 401 && !(await rastaSession).enabled) {
-        const pw = prompt("Admin paroli:"); if (pw === null) throw new Error("Parol kiritilmadi");
+        const pw = prompt(t("Admin paroli:")); if (pw === null) throw new Error(t("Parol kiritilmadi"));
         try { sessionStorage.setItem("rasta-admin", pw); } catch (e) {}
         r = await rastaFetch("/api/teach", { method: "POST", body: fd, headers: { "X-Admin-Token": pw } });
       }
-      const d = await r.json(); if (!r.ok) throw new Error(d.detail || "Xatolik");
-      toast(`"${d.name}" ga ${d.added} ta namuna qo'shildi — qayta tahlil…`);
+      const d = await r.json(); if (!r.ok) throw new Error(tServer(d.detail) || t("Xatolik"));
+      toast(t("\"{name}\" ga {n} ta namuna qo'shildi — qayta tahlil…", { name: d.name, n: d.added }));
       sel.clear(); $("teachName").value = ""; $("teachBrand").value = ""; products = [];
       if (scope && d.sku_id) scope.add(d.sku_id);            // yangi mahsulot qidiruv doirasiga o'zi qo'shiladi
       await loadScope(); await loadProducts(); teachUi(); analyze($("again"));
     } catch (e) { $("teachErr").textContent = e.message; }
-    finally { loader.stop(); b.disabled = false; b.textContent = "Katalogga qo'shish"; }
+    finally { loader.stop(); b.disabled = false; b.textContent = t("Katalogga qo'shish"); }
   };
 
   function setHl(sku) {

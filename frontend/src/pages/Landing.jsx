@@ -3,7 +3,9 @@ import "../styles/landing.css";
 import LIcon from "../components/landing/icons.jsx";
 import Compare from "../components/landing/Compare.jsx";
 import { Dashboard, Phones } from "../components/landing/Mockups.jsx";
-import { loadContent, mergeContent, safeHref } from "../landingContent.js";
+import { loadContent, localizeContent, mergeContent, safeHref, t } from "../landingContent.js";
+import { tServer } from "../i18n.js";
+import { LangButton } from "../shared.jsx";
 
 // Matnlar landingContent.js da (standart) va serverda (super admin o'zgartirgani); bu yerda — faqat bezak qismlar.
 const TRUST_ICONS = ["layers", "leaf", "drop", "flower", "cup", "sunrise"];
@@ -39,22 +41,22 @@ function Heading({ eyebrow, title, lead, id }) {
 // Imkoniyat kartalarining tepasidagi kichik ko'rgazmalar (bezak): tartib bo'yicha beshta kartaga mos.
 const VISUALS = [
   <div className="l-visual chips" aria-hidden="true">
-    {CHIPS.map(([name, value, tone]) => <span className={"l-chip " + tone} key={name}><i />{name}<b>{value}</b></span>)}
+    {CHIPS.map(([name, value, tone]) => <span className={"l-chip " + tone} key={name}><i />{t(name)}<b>{t(value)}</b></span>)}
   </div>,
   <div className="l-visual alerts" aria-hidden="true">
-    <div><LIcon name="alert" /><span><b>Bliss Apelsin 1L</b>2-qator · tugagan</span></div>
-    <div><LIcon name="alert" /><span><b>Dena Shaftoli</b>3-qator · 1 dona qoldi</span></div>
+    <div><LIcon name="alert" /><span><b>{t("Bliss Apelsin 1L")}</b>{t("2-qator · tugagan")}</span></div>
+    <div><LIcon name="alert" /><span><b>{t("Dena Shaftoli")}</b>{t("3-qator · 1 dona qoldi")}</span></div>
   </div>,
   <div className="l-visual alerts visits" aria-hidden="true">
-    <div><LIcon name="check-circle" /><span><b>Chilonzor do‘koni</b>Fotoaudit tasdiqlandi · 40 dona topshirildi</span></div>
-    <div><LIcon name="visit" /><span><b>Yunusobod do‘koni</b>Tashrif davom etmoqda · 1/2 topshiriq</span></div>
+    <div><LIcon name="check-circle" /><span><b>{t("Chilonzor do‘koni")}</b>{t("Fotoaudit tasdiqlandi · 40 dona topshirildi")}</span></div>
+    <div><LIcon name="visit" /><span><b>{t("Yunusobod do‘koni")}</b>{t("Tashrif davom etmoqda · 1/2 topshiriq")}</span></div>
   </div>,
   <div className="l-visual approve" aria-hidden="true">
     <img className="thumb" src="/static/landing/shelf-800.webp" alt="" width="52" height="52" loading="lazy" />
-    <span><b>Yunusobod do‘koni</b>152 mahsulot · 4 qator</span><i className="ok"><LIcon name="check" /></i>
+    <span><b>{t("Yunusobod do‘koni")}</b>{t("152 mahsulot · 4 qator")}</span><i className="ok"><LIcon name="check" /></i>
   </div>,
   <div className="l-visual unknown" aria-hidden="true">
-    <LIcon name="layers" /><span><b>Noma’lum guruh · 6 ta o‘xshash</b>Katalogga qo‘shish</span>
+    <LIcon name="layers" /><span><b>{t("Noma’lum guruh · 6 ta o‘xshash")}</b>{t("Katalogga qo‘shish")}</span>
   </div>,
 ];
 
@@ -72,29 +74,29 @@ function DemoForm({ submit }) {
       });
       if (!response.ok) {
         const detail = (await response.json().catch(() => ({}))).detail;
-        throw new Error(response.status === 422 ? "Ism va telefon raqamini to‘g‘ri kiriting."
-          : typeof detail === "string" ? detail : "So‘rov yuborilmadi. Birozdan keyin qayta urinib ko‘ring.");
+        throw new Error(response.status === 422 ? t("Ism va telefon raqamini to‘g‘ri kiriting.")
+          : typeof detail === "string" ? tServer(detail) : t("So‘rov yuborilmadi. Birozdan keyin qayta urinib ko‘ring."));
       }
       form.reset();
       setState({ status: "sent", error: "" });
     } catch (error) {
-      setState({ status: "idle", error: error.message === "Failed to fetch" ? "Internet aloqasini tekshiring." : error.message });
+      setState({ status: "idle", error: error.message === "Failed to fetch" ? t("Internet aloqasini tekshiring.") : error.message });
     }
   }
   if (state.status === "sent") return <div className="l-demo-done" role="status">
-    <LIcon name="check-circle" /><div><b>Rahmat! So‘rovingiz qabul qilindi.</b>Tez orada siz bilan bog‘lanamiz.</div>
+    <LIcon name="check-circle" /><div><b>{t("Rahmat! So‘rovingiz qabul qilindi.")}</b>{t("Tez orada siz bilan bog‘lanamiz.")}</div>
   </div>;
   return <form className="l-demo" onSubmit={send}>
-    <label><span>Ismingiz</span><input name="name" required minLength={2} maxLength={80} autoComplete="name" /></label>
-    <label><span>Telefon</span><input name="phone" type="tel" required minLength={7} maxLength={30} pattern="\+?[0-9 \(\)\-]{7,30}"
+    <label><span>{t("Ismingiz")}</span><input name="name" required minLength={2} maxLength={80} autoComplete="name" /></label>
+    <label><span>{t("Telefon")}</span><input name="phone" type="tel" required minLength={7} maxLength={30} pattern="\+?[0-9 \(\)\-]{7,30}"
       placeholder="+998 90 123 45 67" autoComplete="tel" /></label>
-    <label className="wide"><span>Kompaniya <small>(ixtiyoriy)</small></span><input name="company" maxLength={120} autoComplete="organization" /></label>
-    <label className="wide"><span>Izoh <small>(ixtiyoriy)</small></span><textarea name="message" rows={3} maxLength={600}
-      placeholder="Nechta do‘kon, qaysi mahsulotlar…" /></label>
-    <label className="l-demo-trap" aria-hidden="true">Veb-sayt<input name="website" tabIndex={-1} autoComplete="off" /></label>
+    <label className="wide"><span>{t("Kompaniya")} <small>{t("(ixtiyoriy)")}</small></span><input name="company" maxLength={120} autoComplete="organization" /></label>
+    <label className="wide"><span>{t("Izoh")} <small>{t("(ixtiyoriy)")}</small></span><textarea name="message" rows={3} maxLength={600}
+      placeholder={t("Nechta do‘kon, qaysi mahsulotlar…")} /></label>
+    <label className="l-demo-trap" aria-hidden="true">{t("Veb-sayt")}<input name="website" tabIndex={-1} autoComplete="off" /></label>
     {state.error && <p className="l-demo-error wide" role="alert">{state.error}</p>}
     <button className="l-btn primary wide" type="submit" disabled={state.status === "sending"}>
-      {state.status === "sending" ? "Yuborilmoqda…" : submit}<LIcon name="arrow-right" /></button>
+      {state.status === "sending" ? t("Yuborilmoqda…") : submit}<LIcon name="arrow-right" /></button>
   </form>;
 }
 
@@ -103,8 +105,8 @@ export default function Landing() {
   const [content, setContent] = useState(null);
   useEffect(() => {
     let active = true;
-    loadContent().then(saved => { if (active) setContent(mergeContent(saved)); });
-    document.title = "Rasta AI — javoningizni soniyalarda tahlil qiling";
+    loadContent().then(saved => { if (active) setContent(localizeContent(mergeContent(saved))); });
+    document.title = t("Rasta AI — javoningizni soniyalarda tahlil qiling");
     document.body.classList.add("landing-page");
     return () => { active = false; document.body.classList.remove("landing-page"); };
   }, []);
@@ -117,25 +119,26 @@ export default function Landing() {
   const telegram = /^[A-Za-z0-9_]{3,64}$/.test(contact.telegram) ? "https://t.me/" + contact.telegram : "";
 
   return <div className="landing" id="top">
-    <a className="l-skip" href="#main">Asosiy qismga o‘tish</a>
+    <a className="l-skip" href="#main">{t("Asosiy qismga o‘tish")}</a>
     <header className="l-nav">
       <div className="l-wrap">
         <Logo />
-        <nav className="l-nav-links" aria-label="Asosiy menyu">
+        <nav className="l-nav-links" aria-label={t("Asosiy menyu")}>
           {nav.links.map(({ label, href }, i) => <a key={label + i} href={safeHref(href)} aria-current={i ? undefined : "true"}>{label}</a>)}
         </nav>
         <div className="l-nav-actions">
+          <LangButton className="l-lang" />
           <a className="l-nav-login" href="/login">{nav.login}</a>
-          <Button href="#demo" primary small arrow><span className="l-wide">{nav.demo}</span><span className="l-narrow">Demo</span></Button>
-          <button className="l-burger" type="button" aria-label="Menyuni ochish" aria-haspopup="dialog"
+          <Button href="#demo" primary small arrow><span className="l-wide">{nav.demo}</span><span className="l-narrow">{t("Demo")}</span></Button>
+          <button className="l-burger" type="button" aria-label={t("Menyuni ochish")} aria-haspopup="dialog"
             onClick={() => drawer.current.showModal()}><LIcon name="menu" /></button>
         </div>
       </div>
     </header>
-    <dialog className="l-drawer" ref={drawer} aria-label="Menyu" onClick={event => { if (event.target === drawer.current) closeDrawer(); }}>
+    <dialog className="l-drawer" ref={drawer} aria-label={t("Menyu")} onClick={event => { if (event.target === drawer.current) closeDrawer(); }}>
       <div className="l-drawer-head"><Logo />
-        <button className="l-burger" type="button" aria-label="Menyuni yopish" onClick={closeDrawer}><LIcon name="x" /></button></div>
-      <nav aria-label="Mobil menyu">
+        <button className="l-burger" type="button" aria-label={t("Menyuni yopish")} onClick={closeDrawer}><LIcon name="x" /></button></div>
+      <nav aria-label={t("Mobil menyu")}>
         {nav.links.map(({ label, href }, i) => <a key={label + i} href={safeHref(href)} onClick={closeDrawer}>{label}</a>)}
         <a href="/login">{nav.login}</a>
       </nav>
@@ -155,11 +158,11 @@ export default function Landing() {
         </div>
       </section>
 
-      {compare.show && <section className="l-section tight" id="mahsulot" aria-label="Oldin va keyin">
+      {compare.show && <section className="l-section tight" id="mahsulot" aria-label={t("Oldin va keyin")}>
         <div className="l-wrap"><Compare text={compare} /></div>
       </section>}
 
-      {trust.show && trust.names.length > 0 && <section className="l-trust" aria-label="Mijozlar">
+      {trust.show && trust.names.length > 0 && <section className="l-trust" aria-label={t("Mijozlar")}>
         <div className="l-wrap">
           <p>{trust.title}</p>
           <ul>{trust.names.map((name, i) => {
@@ -230,7 +233,7 @@ export default function Landing() {
         </div>
       </section>}
 
-      {results.show && <section className="l-section tight" id="natijalar" aria-label="Natijalar">
+      {results.show && <section className="l-section tight" id="natijalar" aria-label={t("Natijalar")}>
         <div className="l-wrap">
           <dl className="l-results">
             {results.items.map(({ value, name, note }, i) => <div key={i}>
@@ -246,9 +249,9 @@ export default function Landing() {
           <div className="l-cta">
             <h2 id="cta-title">{cta.title}</h2>
             <p className="l-lead">{cta.lead}</p>
-            <DemoForm submit={cta.primary || "Demo so‘rash"} />
+            <DemoForm submit={cta.primary || t("Demo so‘rash")} />
             {(telegram || phone || mail) && <p className="l-cta-contacts">
-              Yoki to‘g‘ridan-to‘g‘ri:
+              {t("Yoki to‘g‘ridan-to‘g‘ri:")}
               {telegram && <a href={telegram}><LIcon name="send" />{cta.secondary || "Telegram"}</a>}
               {phone && <a href={phone}><LIcon name="phone" />{contact.phone}</a>}
               {mail && <a href={mail}>{contact.email}</a>}

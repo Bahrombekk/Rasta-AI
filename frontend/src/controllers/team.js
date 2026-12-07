@@ -1,3 +1,5 @@
+import { t } from "../i18n.js";
+
 export default function mountPage() {
   const teamList = document.getElementById("team-list");
   const teamStatus = document.getElementById("team-status");
@@ -11,11 +13,11 @@ export default function mountPage() {
     editing = user;
     adminForm.reset();
     dialogError.textContent = "";
-    document.getElementById("dialog-title").textContent = user ? "Admin hisobini tahrirlash" : "Yangi admin";
-    document.getElementById("password-label").textContent = user ? "Yangi parol" : "Parol";
+    document.getElementById("dialog-title").textContent = user ? t("Admin hisobini tahrirlash") : t("Yangi admin");
+    document.getElementById("password-label").textContent = user ? t("Yangi parol") : t("Parol");
     document.getElementById("password-hint").textContent = user
-      ? "Parol amalda qolishi uchun maydonni bo‘sh qoldiring."
-      : "Kamida 12 ta belgi.";
+      ? t("Parol amalda qolishi uchun maydonni bo‘sh qoldiring.")
+      : t("Kamida 12 ta belgi.");
     adminForm.elements.username.value = user?.username || "";
     adminForm.elements.username.readOnly = Boolean(user);
     adminForm.elements.password.required = !user;
@@ -31,20 +33,20 @@ export default function mountPage() {
         const row = document.createElement("div");
         row.className = "team-row";
         row.innerHTML = `<span class="team-avatar">${icon("user")}</span>
-          <div class="team-user"><strong>${esc(user.username)}</strong><small>${user.role === "super_admin" ? "Super admin" : "Admin"}</small></div>
-          <span class="user-state ${user.active ? "active" : ""}">${user.active ? "Faol" : "To‘xtatilgan"}</span>`;
+          <div class="team-user"><strong>${esc(user.username)}</strong><small>${esc(user.role === "super_admin" ? t("Super admin") : t("Admin"))}</small></div>
+          <span class="user-state ${user.active ? "active" : ""}">${esc(user.active ? t("Faol") : t("To‘xtatilgan"))}</span>`;
         if (user.role === "admin") {
           const button = document.createElement("button");
           button.type = "button";
           button.className = "btn";
-          button.textContent = "Tahrirlash";
+          button.textContent = t("Tahrirlash");
           button.onclick = () => openAdmin(user);
           row.append(button);
         }
         return row;
       }));
       teamStatus.hidden = users.length > 0;
-      teamStatus.textContent = "Jamoada hisoblar yo‘q.";
+      teamStatus.textContent = t("Jamoada hisoblar yo‘q.");
       addAdmin.disabled = false;
     } catch (error) {
       teamStatus.hidden = false;

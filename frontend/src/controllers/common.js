@@ -195,7 +195,7 @@
     .then(r => { if (!r.ok) throw new Error(); return r.json(); })
     .catch(() => ({ unavailable: true, user: null }));
   window.rastaHome = user => ({super_admin: "/platform", org_admin: "/dashboard", operator: "/field"})[user?.role] || "/";
-  window.rastaRole = role => ({super_admin: "Super admin", org_admin: "Korxona admini", operator: "Agent"})[role] || "Admin";
+  window.rastaRole = role => window.t(({super_admin: "Super admin", org_admin: "Korxona admini", operator: "Agent"})[role] || "Admin");
   const dateFormat = new Intl.DateTimeFormat("en-GB", {
     day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit",
     hourCycle: "h23", timeZone: "Asia/Tashkent"
@@ -223,9 +223,9 @@
     }
     let response;
     try { response = await rastaFetch(url, options); }
-    catch { throw new Error("Server bilan bog‘lanib bo‘lmadi."); }
+    catch { throw new Error(window.t("Server bilan bog‘lanib bo‘lmadi.")); }
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : "So‘rov bajarilmadi.");
+    if (!response.ok) throw new Error(typeof data.detail === "string" ? window.tServer(data.detail) : window.t("So‘rov bajarilmadi."));
     return data;
   };
 
