@@ -105,6 +105,7 @@ export default function Analysis() {
               <div className="result-tabs" role="tablist" aria-label={t("Natija bo‘limlari")}>
                 <button type="button" role="tab" data-tab="overview" aria-selected="true"><Icon name="chart" />{t("Umumiy")}</button>
                 <button type="button" role="tab" data-tab="unknown" aria-selected="false"><Icon name="box" />{t("Katalogda yo‘q")}<b id="unknownBadge" hidden></b></button>
+                <button type="button" role="tab" data-tab="backrow" aria-selected="false"><Icon name="layers" />{t("Orqa qator")}</button>
                 <button type="button" role="tab" data-tab="send" id="sendTab" aria-selected="false" hidden><Icon name="report" />{t("Yuborish")}</button>
               </div>
               <section className="card card-pad why-card" id="why" hidden>
@@ -158,6 +159,23 @@ export default function Analysis() {
                   <span className="metric-icon"><Icon name="check" /></span>
                   <strong>{t("Guruhlar yo‘q")}</strong>
                   <p>{t("Katalogda yo‘q, bir-biriga o‘xshash mahsulotlar topilmadi. Yakka mahsulotni rasmda bosib tanlash mumkin.")}</p>
+                </section>
+              </div>
+              <div className="tab-panel" data-panel="backrow" role="tabpanel" hidden>
+                <section className="card card-pad" id="backrowCard">
+                  <p className="section-title">{t("Orqa qator taxmini")}</p>
+                  <p className="analysis-help">{t("Old qatordagi son aniq. Orqadagilar ko‘rinmaydi — ularni ikki usulda taxmin qilamiz va yonma-yon ko‘rsatamiz. Hisobotdagi sonlar o‘zgarmaydi.")}</p>
+                  <div className="work-table-wrap"><table className="backrow-table" id="backrowTable"></table></div>
+                  <ul className="backrow-legend">
+                    <li><b>{t("Rasm bo‘yicha")}</b> — <span id="backrowGeoHelp"></span></li>
+                    <li><b>{t("AI taxmini")}</b> — {t("butun rasm AI’ga yuboriladi; u qopqoq, bo‘yin va polka chuqurligiga qarab jami sonni taxmin qiladi.")}</li>
+                  </ul>
+                  <div className="backrow-ai" id="backrowAi" hidden>
+                    <button className="btn" id="backrowAiGo" type="button">{t("AI bilan taxminlash")}</button>
+                    <p className="analysis-help" id="backrowAiMeta" role="status" aria-live="polite"></p>
+                  </div>
+                  <div className="err" id="backrowErr" role="alert"></div>
+                  <div id="backrowOther"></div>
                 </section>
               </div>
               <div className="tab-panel" data-panel="send" role="tabpanel" hidden>

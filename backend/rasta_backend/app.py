@@ -32,6 +32,7 @@ from starlette.concurrency import run_in_threadpool
 
 from rasta.config import ROOT, Config, resolve_path
 from rasta.inference import InferenceUnavailable, RemoteInference
+from rasta.backrow import estimate_back_rows
 from .accounts import Accounts, SESSION_COOKIE
 from .ai_assist import MAX_IMAGES as AI_MAX_IMAGES, AiError
 from .session_api import session_router
@@ -961,6 +962,35 @@ def create_app(cfg: Optional[Config] = None, public: bool = False, *,
             raise HTTPException(exc.status, str(exc)) from exc
         return {"suggestions": suggestions}
 
+    @app.post("/api/analyze/backrow-ai")
+    def backrow_ai(image: UploadFile = File(...), products: str = Form(...)):
+        """Orqa qator taxmini AI bilan: butun javon rasmi va old qatordagi sonlar AI'ga yuboriladi.
+        products — [{"sku_id": ..., "front": n}]; nomlar katalogdan olinadi. Aniq son o'zgarmaydi."""
+        if workspaces is None:
+            raise HTTPException(404)
+        try:
+            wanted = json.loads(products)
+            if not isinstance(wanted, list) or len(wanted) > 600:
+                raise ValueError
+            fronts = {}
+            for item in wanted:
+                sku, front = item["sku_id"], item["front"]
+                if not isinstance(sku, str) or len(sku) > 200 or not isinstance(front, int) or not 0 <= front <= 600:
+                    raise ValueError
+                fronts[sku] = front
+        except (ValueError, TypeError, KeyError):
+            raise HTTPException(400, "Mahsulotlar ro'yxati noto'g'ri")
+        photo = jpeg_bytes(read_image(read_upload(image)), max_side=1600)
+        pipe = get_pipe()
+        with State.lock:
+            info = pipe.catalog.sku_info()
+        listed = [{"sku_id": sku, "name": info[sku]["name"], "brand": info[sku].get("brand"), "front": front}
+                  for sku, front in fronts.items() if sku in info]
+        try:
+            return workspaces.ai.estimate(organization_scope.get(), photo, listed)
+        except AiError as exc:
+            raise HTTPException(exc.status, str(exc)) from exc
+
     @app.post("/api/reindex")
     def reindex(x_admin_token: Optional[str] = Header(None)):
         """Katalogni saqlangan mahsulot rasmlaridan qayta indekslash (onboarding
@@ -1199,6 +1229,9 @@ def create_app(cfg: Optional[Config] = None, public: bool = False, *,
                 "size": [int(img.shape[1]), int(img.shape[0])]}
         if scope is not None:
             data["scope"] = len(scope)
+        cfg = getattr(pipe, "cfg", None)
+        data["backrow"] = estimate_back_rows(res.detections, res.background,
+                                             cfg.get("backrow.depth", 3) if cfg is not None else 3)
         if res.timings_ms.get("ocr_failed"):
             data["label_check"] = "skipped"          # yozuv xizmati javob bermadi: tekshiruv o'tkazilmadi
         elif res.timings_ms.get("ocr_outdated"):

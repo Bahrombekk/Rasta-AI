@@ -508,3 +508,15 @@ a.field-row:hover, .store-stat-card:hover { color: var(--accent); }
 .ai-orgs { border: 0; padding: 0; margin: 0 0 12px; display: grid; gap: 6px; max-height: 240px; overflow: auto; }
 .ai-orgs legend { padding: 0; margin-bottom: 6px; font-size: 13px; font-weight: 600; color: var(--ink); }
 .ai-orgs .field-help { margin: 4px 0 0; }
+/* Orqa qator taxmini (tahlil sahifasi) */
+.backrow-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.backrow-table th, .backrow-table td { padding: 8px 6px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+.backrow-table th:first-child, .backrow-table td:first-child { text-align: left; white-space: normal; }
+.backrow-table thead th { font-size: 12px; font-weight: 600; color: var(--muted); }
+.backrow-table td small { display: block; color: var(--muted); font-size: 12px; }
+.backrow-table tfoot th, .backrow-table tfoot td { font-weight: 700; border-bottom: 0; }
+.backrow-table .muted { color: var(--muted); }
+.backrow-legend { margin: 12px 0; padding-left: 18px; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.backrow-legend b { color: var(--ink); }
+.backrow-ai { display: grid; gap: 6px; margin-bottom: 8px; }
+.backrow-other { margin: 4px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.6; }

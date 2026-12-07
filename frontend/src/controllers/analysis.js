@@ -11,13 +11,14 @@ export default function mountPage() {
   let R = null, showBoxes = true, hl = null, hlGroup = null, hlFlavour = null, analysis = null, pendingImage = null;
   let canTeach = false;
   let aiReady = false;              // korxonaga AI yordamchi yoqilgan (super admin)
+  let aiEstimate = null;            // orqa qator: AI taxmini (joriy tahlil uchun)
   let activeVisit = null;
   let agent = false;
   const sendForm = $("sendForm");
   rastaSession.then(async session => {
     canTeach = !session.workspaces || session.user?.role === "org_admin";
-    if (session.workspaces && canTeach) {
-      rastaJson("/api/ai/status").then(state => { aiReady = state.enabled; teachUi(); }).catch(() => {});
+    if (session.workspaces && ["org_admin", "operator"].includes(session.user?.role)) {
+      rastaJson("/api/ai/status").then(state => { aiReady = state.enabled; teachUi(); if (R) backrowUi(); }).catch(() => {});
     }
     $("historyLink").hidden = !session.workspaces;
     $("submitPhase").hidden = !session.workspaces;
@@ -507,6 +508,7 @@ export default function mountPage() {
     $("scopeBody").hidden = true; $("scopeToggle").textContent = t("Tanlash"); $("scopeToggle").setAttribute("aria-expanded", "false");
     groupsUi();
     flavourUi();
+    aiEstimate = null; backrowUi();
     const unknownGroups = R.groups.length + (R.data.flavours || []).length;
     $("unknownBadge").textContent = unknownGroups; $("unknownBadge").hidden = !unknownGroups;
     $("unknownEmpty").hidden = unknownGroups > 0;
@@ -759,6 +761,50 @@ export default function mountPage() {
       };
     });
   }
+  // ---------- orqa qator taxmini: rasm bo'yicha (tahlil javobida) va AI (tugma bilan) yonma-yon ----------
+  function backrowUi() {
+    const geo = R?.data?.backrow;
+    const rows = geo?.products || [];
+    const range = (low, high) => low === high ? `${low}` : `${low}–${high}`;
+    const aiBy = new Map((aiEstimate?.products || []).map(row => [row.sku_id, row]));
+    const cell = (row, value) => `<td>${value}</td>`;
+    $("backrowGeoHelp").textContent = geo
+      ? t("old mahsulot ortida ko‘rinib turgan bo‘yin va qopqoqlar sanaladi; bunday ustunda {depth} tagacha dona bo‘lishi mumkin deb olinadi. Bu rasmda {n} ta orqa bo‘lak topildi, {m} tasi tanilgan mahsulot ortida.", { depth: geo.depth, n: geo.pieces, m: geo.pieces - geo.unassigned })
+      : t("bu tahlilda ma’lumot yo‘q.");
+    const total = key => rows.reduce((sum, row) => sum + row[key], 0);
+    const aiTotal = which => rows.reduce((sum, row) => sum + (aiBy.get(row.sku_id)?.[which] ?? row.front), 0);
+    $("backrowTable").innerHTML = rows.length ? `<thead><tr><th scope="col">${t("Mahsulot")}</th><th scope="col">${t("Old qatorda (aniq)")}</th>
+        <th scope="col">${t("Rasm bo‘yicha")}</th><th scope="col">${t("AI taxmini")}</th></tr></thead>
+      <tbody>${rows.map(row => {
+        const ai = aiBy.get(row.sku_id);
+        return `<tr><td>${esc(row.name)}${row.brand ? `<small>${esc(row.brand)}</small>` : ""}</td>${cell(row, row.front)}
+          ${cell(row, row.behind_seen ? range(row.min, row.max) : `<span class="muted" title="${t("ortida bo‘lak ko‘rinmadi")}">${row.front}</span>`)}
+          ${cell(row, ai ? range(ai.min, ai.max) : "—")}</tr>`;
+      }).join("")}</tbody>
+      <tfoot><tr><th scope="row">${t("Jami")}</th><td>${total("front")}</td><td>${range(total("min"), total("max"))}</td>
+        <td>${aiEstimate ? range(aiTotal("min"), aiTotal("max")) : "—"}</td></tr></tfoot>`
+      : `<tbody><tr><td>${t("Tanilgan mahsulot yo‘q — taxmin uchun avval katalogdagi mahsulotlar tanilishi kerak.")}</td></tr></tbody>`;
+    $("backrowAi").hidden = !aiReady || !rows.length;
+    $("backrowAiMeta").textContent = aiEstimate ? t("AI: {model}", { model: aiEstimate.model }) : "";
+    const other = aiEstimate?.other || [];
+    $("backrowOther").innerHTML = other.length ? `<p class="section-title">${t("AI ko‘rgan, katalogda tanilmagan mahsulotlar")}</p>
+      <ul class="backrow-other">${other.map(item => `<li>${esc([item.brand, item.name].filter(Boolean).join(" · "))} <b>${range(item.min, item.max)}</b></li>`).join("")}</ul>` : "";
+  }
+  $("backrowAiGo").onclick = async () => {
+    const rows = R?.data?.backrow?.products || [];
+    const fd = new FormData(); fd.append("image", file);
+    fd.append("products", JSON.stringify(rows.map(row => ({ sku_id: row.sku_id, front: row.front }))));
+    const b = $("backrowAiGo");
+    b.disabled = true; b.innerHTML = `<span class="spin"></span> ${esc(t("AI ko‘rmoqda…"))}`;
+    $("backrowErr").textContent = "";
+    try {
+      const r = await rastaFetch("/api/analyze/backrow-ai", { method: "POST", body: fd });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(typeof d.detail === "string" ? tServer(d.detail) : t("Xatolik"));
+      aiEstimate = d; backrowUi();
+    } catch (e) { $("backrowErr").textContent = e.message; }
+    finally { b.disabled = false; b.textContent = t("AI bilan taxminlash"); }
+  };
   function teachUi() {
     $("teach").hidden = sel.size === 0;
     document.querySelectorAll("#groups .group-tile").forEach(tile => {   // tanlangan guruhlar belgilanadi
@@ -771,7 +817,7 @@ export default function mountPage() {
     });
     $("teachTitle").textContent = t("Tanlangan: {n} ta mahsulot", { n: sel.size });
     $("teachErr").textContent = "";
-    $("aiAsk").hidden = !aiReady || sel.size === 0;
+    $("aiAsk").hidden = !aiReady || !canTeach || sel.size === 0;
     $("aiAnswer").textContent = "";
     if (sel.size >= 1 && !products.length) loadProducts();
     if (sel.size && R) {                       // tanlangan qutilar tanilgan bo'lsa — o'sha mahsulotni oldindan tanlash

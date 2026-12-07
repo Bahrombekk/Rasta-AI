@@ -70,22 +70,51 @@ JSON_SCHEMA = {
     "required": ["items"],
     "additionalProperties": False,
 }
-# Gemini o'z sxema formatini ishlatadi
-GEMINI_SCHEMA = {
-    "type": "OBJECT",
-    "properties": {"items": {"type": "ARRAY", "items": {
-        "type": "OBJECT",
-        "properties": {
-            "image": {"type": "INTEGER"},
-            "product": {"type": "STRING"},
-            "brand": {"type": "STRING"},
-            "name": {"type": "STRING"},
-            "confidence": {"type": "STRING", "enum": ["high", "medium", "low"]},
-        },
-        "required": ITEM_FIELDS,
-    }}},
-    "required": ["items"],
+ESTIMATE_PROMPT = """You count retail products in a photo of a store shelf or fridge.
+A detector already counted the FRONT row of each product listed below ("code | brand | name | front count").
+Estimate how many units of each listed product are on the shelf in TOTAL, including units hidden behind
+the front row. Use what is visible: caps, necks and tops behind the front units, how deep the shelf looks,
+and how such shelves are usually packed. Give a range: total_min must be at least the front count, and
+total_max is the most that could plausibly be there.
+Also list other products you can see that are not in the list (brand, name with flavour and size if visible).
+
+Products:
+{products}"""
+
+ESTIMATE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "products": {"type": "array", "items": {
+            "type": "object",
+            "properties": {"code": {"type": "string"}, "total_min": {"type": "integer"},
+                           "total_max": {"type": "integer"}},
+            "required": ["code", "total_min", "total_max"], "additionalProperties": False}},
+        "other": {"type": "array", "items": {
+            "type": "object",
+            "properties": {"brand": {"type": "string"}, "name": {"type": "string"},
+                           "total_min": {"type": "integer"}, "total_max": {"type": "integer"}},
+            "required": ["brand", "name", "total_min", "total_max"], "additionalProperties": False}},
+    },
+    "required": ["products", "other"],
+    "additionalProperties": False,
 }
+
+
+def gemini_schema(schema: dict) -> dict:
+    """JSON Schema -> Gemini responseSchema (turlar katta harfda, additionalProperties yo'q)."""
+    out = {}
+    for key, value in schema.items():
+        if key == "additionalProperties":
+            continue
+        if key == "type":
+            out[key] = value.upper()
+        elif key == "properties":
+            out[key] = {name: gemini_schema(item) for name, item in value.items()}
+        elif key == "items":
+            out[key] = gemini_schema(value)
+        else:
+            out[key] = value
+    return out
 
 
 class AiError(Exception):
@@ -137,7 +166,7 @@ def _b64(crop: bytes) -> str:
 
 
 # ---------- provayderlar ----------
-def _gemini(model, key, prompt, crops):
+def _gemini(model, key, prompt, crops, schema):
     url = f"{GEMINI_URL}/models/{model}"
     headers = {"x-goog-api-key": key}
     if prompt is None:
@@ -146,7 +175,7 @@ def _gemini(model, key, prompt, crops):
     parts = [{"text": prompt}] + [{"inline_data": {"mime_type": "image/jpeg", "data": _b64(c)}} for c in crops]
     body = {"contents": [{"role": "user", "parts": parts}],
             "generationConfig": {"temperature": 0, "responseMimeType": "application/json",
-                                 "responseSchema": GEMINI_SCHEMA}}
+                                 "responseSchema": gemini_schema(schema)}}
     data = post_json(url + ":generateContent", headers, body)
     try:
         return "".join(part.get("text", "") for part in data["candidates"][0]["content"]["parts"])
@@ -154,7 +183,7 @@ def _gemini(model, key, prompt, crops):
         raise AiError(502, INVALID_ERROR) from exc
 
 
-def _openai(model, key, prompt, crops):
+def _openai(model, key, prompt, crops, schema):
     headers = {"Authorization": f"Bearer {key}"}
     if prompt is None:
         post_json(f"{OPENAI_URL}/models/{model}", headers)
@@ -163,7 +192,7 @@ def _openai(model, key, prompt, crops):
         {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{_b64(c)}"}} for c in crops]
     body = {"model": model, "messages": [{"role": "user", "content": content}],
             "response_format": {"type": "json_schema",
-                                "json_schema": {"name": "shelf_products", "strict": True, "schema": JSON_SCHEMA}}}
+                                "json_schema": {"name": "shelf_result", "strict": True, "schema": schema}}}
     data = post_json(f"{OPENAI_URL}/chat/completions", headers, body)
     try:
         message = data["choices"][0]["message"]
@@ -174,7 +203,7 @@ def _openai(model, key, prompt, crops):
     return message.get("content") or ""
 
 
-def _claude(model, key, prompt, crops):
+def _claude(model, key, prompt, crops, schema):
     import anthropic
 
     client = anthropic.Anthropic(api_key=key, base_url=CLAUDE_URL, timeout=TIMEOUT, max_retries=1)
@@ -187,7 +216,7 @@ def _claude(model, key, prompt, crops):
         extra = {}
         if model in CLAUDE_FALLBACK_MODELS:
             extra = {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}
-        output_config = {"format": {"type": "json_schema", "schema": JSON_SCHEMA}}
+        output_config = {"format": {"type": "json_schema", "schema": schema}}
         if not model.startswith(("claude-haiku-4", "claude-sonnet-4-5", "claude-3")):
             output_config["effort"] = "low"          # oddiy tanish vazifasi: chuqur fikrlash shart emas
         response = client.beta.messages.create(
@@ -213,9 +242,43 @@ def _claude(model, key, prompt, crops):
 CALLERS = {"gemini": _gemini, "claude": _claude, "openai": _openai}
 
 
-def ask_model(provider, model, key, prompt=None, crops=()):
+def ask_model(provider, model, key, prompt=None, crops=(), schema=JSON_SCHEMA):
     """Provayderga so'rov: prompt=None — faqat kalit va modelni tekshirish. JSON matnini qaytaradi."""
-    return CALLERS[provider](model, key, prompt, list(crops))
+    return CALLERS[provider](model, key, prompt, list(crops), schema)
+
+
+def ai_estimate(provider, model, key, photo: bytes, products: list[dict]) -> dict:
+    """Orqa qator taxmini (bazasiz: scripts/eval_backrow.py ham ishlatadi)."""
+    codes = {f"P{i + 1}": product for i, product in enumerate(products[:MAX_CATALOG])}
+    lines = "\n".join(f"{code} | {(p.get('brand') or '-')[:60]} | {p['name'][:120]} | {int(p['front'])}"
+                      for code, p in codes.items())
+    text = ask_model(provider, model, key, ESTIMATE_PROMPT.format(products=lines or "(none)"), [photo],
+                     ESTIMATE_SCHEMA)
+    try:
+        data = json.loads(text)
+        items, other = data["products"], data["other"]
+    except (KeyError, TypeError, ValueError) as exc:
+        raise AiError(502, INVALID_ERROR) from exc
+
+    def span(item, floor=0):
+        low = max(floor, item["total_min"]) if isinstance(item.get("total_min"), int) else floor
+        high = item["total_max"] if isinstance(item.get("total_max"), int) else low
+        return min(low, 10_000), min(max(low, high), 10_000)
+
+    out = {}
+    for item in items if isinstance(items, list) else []:
+        product = codes.get(str(item.get("code", "")).strip()) if isinstance(item, dict) else None
+        if product is None or product["sku_id"] in out:
+            continue
+        low, high = span(item, int(product["front"]))
+        out[product["sku_id"]] = {"sku_id": product["sku_id"], "min": low, "max": high}
+    extra = []
+    for item in (other if isinstance(other, list) else [])[:40]:
+        if isinstance(item, dict) and str(item.get("name") or item.get("brand") or "").strip():
+            low, high = span(item)
+            extra.append({"brand": str(item.get("brand") or "")[:60], "name": str(item.get("name") or "")[:120],
+                          "min": low, "max": high})
+    return {"provider": provider, "model": model, "products": list(out.values()), "other": extra}
 
 
 class AiAssistant:
@@ -317,6 +380,25 @@ class AiAssistant:
                           ON CONFLICT(org_id,day) DO UPDATE SET images=ai_usage.images+excluded.images""",
                        (org_id, self._today(), images))
 
+    def _ready(self, org_id, images):
+        """Korxona uchun AI yoqilganmi va bugungi limitda joy bormi; faol provayder, model va kalit."""
+        provider, model, key = self._active(self._settings())
+        if not key or not self.organization_flags().get(org_id, False):
+            raise AiError(403, "AI yordamchi bu korxona uchun yoqilmagan.")
+        state = self.status(org_id)
+        if state["used"] + images > state["limit"]:
+            raise AiError(429, "Bugungi AI limiti tugadi. Ertaga qayta urinib ko‘ring.")
+        return provider, model, key
+
+    # ---------- orqa qator taxmini ----------
+    def estimate(self, org_id, photo: bytes, products: list[dict]) -> dict:
+        """photo — butun javon rasmi (JPEG), products — [{sku_id, name, brand, front}] (old qator soni).
+        Har bir mahsulot uchun orqa qatorlar bilan birga jami taxmin (oraliq) qaytaradi."""
+        provider, model, key = self._ready(org_id, 1)
+        result = ai_estimate(provider, model, key, photo, products)
+        self._record_usage(org_id, 1)
+        return result
+
     # ---------- taklif ----------
     def suggest(self, org_id, crops: list[bytes], catalog: list[dict]) -> list[dict]:
         """crops — JPEG baytlari, catalog — [{sku_id, name, brand}]. Har bir quti uchun taklif qaytaradi."""
@@ -324,13 +406,7 @@ class AiAssistant:
             raise AiError(400, "Kamida bitta mahsulotni tanlang")
         if len(crops) > MAX_IMAGES:
             raise AiError(400, f"AI'ga bir martada ko‘pi bilan {MAX_IMAGES} ta quti yuboriladi.")
-        stored = self._settings()
-        provider, model, key = self._active(stored)
-        if not key or not self.organization_flags().get(org_id, False):
-            raise AiError(403, "AI yordamchi bu korxona uchun yoqilmagan.")
-        state = self.status(org_id)
-        if state["used"] + len(crops) > state["limit"]:
-            raise AiError(429, "Bugungi AI limiti tugadi. Ertaga qayta urinib ko‘ring.")
+        provider, model, key = self._ready(org_id, len(crops))
         codes = {f"P{i + 1}": product for i, product in enumerate(catalog[:MAX_CATALOG])}
         lines = "\n".join(f"{code} | {(p.get('brand') or '-')[:60]} | {p['name'][:120]}" for code, p in codes.items())
         text = ask_model(provider, model, key, PROMPT.format(count=len(crops), catalog=lines or "(empty)"), crops)

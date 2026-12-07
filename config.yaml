@@ -214,6 +214,13 @@ shelf:
   row_tolerance: 0.6    # o'rtacha bbox balandligiga nisbatan
   drop_background_rows: true   # orqa fondagi qisman ko'ringan "qator"larni olib tashlash
 
+backrow:
+  # Orqa qator taxmini (rasm bo'yicha): old qatordagi har bir mahsulot ortida qisman ko'ringan bo'lak
+  # (shisha bo'yni, qopqoq) shu mahsulotga yoziladi. Ortida bo'lak ko'ringan ustunda chuqurlik bo'yicha
+  # jami shuncha dona bo'lishi mumkin deb olinadi (yuqori chegara). Qo'lda sanalgan muzlatgichlar bilan
+  # sozlanadi: scripts/eval_backrow.py
+  depth: 3
+
 oos:
   # Bo'sh joy = qator kengligi − band segmentlar
   min_gap_ratio: 0.8    # qo'shni mahsulot o'rtacha kengligiga nisbatan

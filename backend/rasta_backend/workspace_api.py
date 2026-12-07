@@ -226,7 +226,7 @@ def router(workspaces):
 
     @api.get("/ai/status")
     def ai_status(request: Request):
-        user = require(request, "org_admin")
+        user = require(request, "org_admin", "operator")
         return workspaces.ai.status(user["org_id"])
 
     @api.get("/organizations/{org_id}/members")
