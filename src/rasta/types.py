@@ -75,6 +75,7 @@ class Detection:
     context_fixed: bool = False     # qo'shnilar konteksti bilan tuzatilganmi
     flavour: int = -1               # brend ichidagi ta'm guruhi (-1 — ajratilmagan)
     flavour_label: Optional[str] = None   # guruhning ta'm so'zi (o'qilgan bo'lsa)
+    behind: bool = False            # orqa qatordan qisman ko'ringan bo'lak (bo'yin, qopqoq) — sanalmaydi
     vec: Any = field(default=None, repr=False, compare=False)  # crop embedding (transient)
 
     def to_dict(self) -> dict[str, Any]:

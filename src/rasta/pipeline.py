@@ -217,6 +217,8 @@ class RastaPipeline:
         background: list[Detection] = []
         if cfg.get("shelf.drop_background_rows", True) and num_rows > 1:
             bg_rows = mark_background_rows(detections, num_rows)
+            for d in detections:
+                d.behind = d.row in bg_rows          # orqa qator taxmini uchun (kadr kesgan bo'laklar emas)
             bg_rows |= mark_cut_rows(detections, num_rows, h, ignored_rows=bg_rows)
             if bg_rows:
                 background = [d for d in detections if d.row in bg_rows]

@@ -139,3 +139,45 @@ def test_ai_providers_build_their_own_requests(monkeypatch):
     created.clear()
     ai_assist.ask_model("claude", "claude-haiku-5-5", "c-key", "find", [b"x"])
     assert "fallbacks" not in created and created["output_config"]["effort"] == "low"
+
+
+def test_back_row_ai_estimate_is_separate_from_exact_counts(tmp_path, monkeypatch, workspace_database):  # noqa: F811
+    accounts = Accounts(workspace_database)
+    accounts.create("root-admin", INITIAL, "super_admin")
+    accounts.create("legacy-admin", INITIAL)
+    spaces = Workspaces(accounts)
+    monkeypatch.setattr(web.State, "pipe", FakePipe())
+    monkeypatch.setattr(web.State, "images_dir", tmp_path / "images")
+    seen = {}
+
+    def fake_ask(provider, model, key, prompt=None, crops=(), schema=ai_assist.JSON_SCHEMA):
+        seen.update(prompt=prompt, images=len(crops), schema=schema)
+        code = next(line.split(" | ")[0] for line in prompt.splitlines() if "| Cola |" in line)
+        return json.dumps({"products": [{"code": code, "total_min": 1, "total_max": 9},     # min < old soni
+                                        {"code": "P77", "total_min": 5, "total_max": 6}],   # yo'q kod
+                           "other": [{"brand": "Flash", "name": "Flash Up 0.45L", "total_min": 1, "total_max": 2},
+                                     {"brand": "", "name": "", "total_min": 3, "total_max": 3}]})
+
+    monkeypatch.setattr(ai_assist, "ask_model", fake_ask)
+    app = web.create_app(Config({"catalog": {"path": ":memory:"}}), accounts=accounts, workspaces=spaces)
+    shelf = {"image": ("s.jpg", jpg(), "image/jpeg")}
+    wanted = {"products": json.dumps([{"sku_id": "cola", "front": 3}, {"sku_id": "deleted", "front": 2}])}
+    with TestClient(app) as root, TestClient(app) as admin:
+        assert login(root, "root-admin").status_code == 200
+        assert login(admin, "legacy-admin").status_code == 200
+        assert admin.post("/api/products", headers=HEADERS, data={"name": "Cola", "brand": "A"},
+                          files=[("files", ("s.jpg", jpg(), "image/jpeg"))]).status_code == 200
+        analysis = admin.post("/api/analyze", headers=HEADERS, files=shelf).json()
+        assert set(analysis["backrow"]) == {"depth", "products", "pieces", "unassigned"}   # rasm bo'yicha usul har doim
+        assert admin.post("/api/analyze/backrow-ai", headers=HEADERS, data=wanted, files=shelf).status_code == 403
+        root.put("/api/platform/ai", headers=HEADERS, json={"key": "AIzaSy-test-key-123456", "organizations": [1]})
+        for bad in ("[1]", '[{"sku_id": "cola", "front": -1}]', '{"x": 1}', "nope"):
+            assert admin.post("/api/analyze/backrow-ai", headers=HEADERS, data={"products": bad}, files=shelf).status_code == 400
+        answer = admin.post("/api/analyze/backrow-ai", headers=HEADERS, data=wanted, files=shelf)
+        assert answer.status_code == 200
+        data = answer.json()
+        assert data["products"] == [{"sku_id": "cola", "min": 3, "max": 9}]          # pastki chegara old sondan kam emas
+        assert data["other"] == [{"brand": "Flash", "name": "Flash Up 0.45L", "min": 1, "max": 2}]
+        assert seen["images"] == 1 and "total_min" in json.dumps(seen["schema"]) and "| 3" in seen["prompt"]
+        assert admin.get("/api/ai/status").json()["used"] == 1
+        assert root.post("/api/analyze/backrow-ai", headers=HEADERS, data=wanted, files=shelf).status_code == 403
