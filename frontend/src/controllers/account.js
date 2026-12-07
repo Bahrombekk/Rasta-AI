@@ -1,3 +1,5 @@
+import { t } from "../i18n.js";
+
 export default function mountPage() {
   const passwordForm = document.getElementById("password-form");
   const accountError = document.getElementById("account-error");
@@ -32,7 +34,7 @@ export default function mountPage() {
       location.replace("/login");
     } catch (error) {
       logout.disabled = false;
-      toast("Hisobdan chiqishda xato yuz berdi.");
+      toast(t("Hisobdan chiqishda xato yuz berdi."));
     }
   };
 }

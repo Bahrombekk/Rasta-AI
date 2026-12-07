@@ -227,6 +227,23 @@ def test_product_add_list_delete(client):
     assert client.get("/api/products").json()["products"] == []
 
 
+def test_near_duplicate_product_names_are_rejected(client):
+    photo = [("files", ("a.jpg", jpg(), "image/jpeg"))]
+    add = lambda **data: client.post("/api/products", data=data, files=photo)
+    assert add(name="Coca-Cola 1,5 L", brand="Coca-Cola").status_code == 200
+    # boshqacha yozilgan, boshqa SKU bilan ham — bu o'sha mahsulot
+    for name in ("coca cola 1.5l", "COCA-COLA  1.5 L", "Coca_Cola 1-5L"):
+        r = add(name=name, brand="Coca-Cola", sku_id="other_" + str(len(name)))
+        assert r.status_code == 409 and "allaqachon bor" in r.json()["detail"]
+    assert add(name="Coca Cola 1.5L").status_code == 409            # brendsiz ham dublikat
+    assert add(name="Coca-Cola 1L", brand="Coca-Cola").status_code == 200
+    assert add(name="Coca-Cola 1.5L", brand="Pepsi").status_code == 200  # boshqa brend — boshqa mahsulot
+    # nomni boshqa mahsulot nomiga o'zgartirib bo'lmaydi, o'zinikini qoldirsa bo'ladi
+    sku = "/api/products/coca_cola_1l"
+    assert client.patch(sku, data={"name": "coca cola 1,5 l", "brand": "Coca-Cola"}).status_code == 409
+    assert client.patch(sku, data={"name": "Coca-Cola 1 L", "brand": "Coca-Cola"}).status_code == 200
+
+
 def test_product_validation(client):
     r = client.post("/api/products", data={"name": "  "},
                     files=[("files", ("a.jpg", jpg(), "image/jpeg"))])

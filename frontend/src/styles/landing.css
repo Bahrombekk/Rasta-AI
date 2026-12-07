@@ -93,7 +93,11 @@ body.landing-page { background: #070D0B; }
 .l-burger { display: none; place-items: center; width: 44px; height: 44px; border: 1px solid var(--l-border-2);
             border-radius: 12px; background: var(--l-surface-2); color: var(--l-ink); cursor: pointer; }
 .l-burger .l-i { width: 20px; height: 20px; }
-.l-drawer { width: min(360px, 100vw); max-width: none; height: 100dvh; max-height: none; margin: 0 0 0 auto; padding: 16px;
+/* Til tugmasi (UZ/RU): keyingi tilning qisqa nomi */
+.l-lang { display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0 10px; border: 1px solid var(--l-border-2);
+          border-radius: 12px; background: var(--l-surface-2); color: var(--l-ink); font-family: inherit; font-size: 13px;
+          font-weight: 700; letter-spacing: .04em; cursor: pointer; transition: color .15s, border-color .15s; }
+.l-lang:hover { color: var(--l-signal); border-color: var(--l-signal); }.l-drawer { width: min(360px, 100vw); max-width: none; height: 100dvh; max-height: none; margin: 0 0 0 auto; padding: 16px;
             border: 0; border-left: 1px solid var(--l-border); background: var(--l-surface); color: var(--l-ink); }
 .l-drawer[open] { display: flex; flex-direction: column; gap: 20px; }
 .l-drawer::backdrop { background: rgba(0, 0, 0, .6); }
@@ -533,3 +537,12 @@ body.landing-page { background: #070D0B; }
 @media (prefers-reduced-motion: reduce) {
   .landing *, .landing *::before, .landing *::after { transition: none !important; animation: none !important; }
 }
+
+/* Telefon kengligi: logo + til + Demo + menyu bir qatorga sig'ishi uchun */
+@media (max-width: 480px) {
+  .l-nav .l-wrap { gap: 12px; }
+  .l-nav-actions { gap: 8px; }
+  .l-lang { min-width: 38px; padding: 0 6px; }
+  .l-nav .l-btn.sm { padding: 0 14px; }
+}
+@media (max-width: 370px) { .l-nav .l-btn.sm .l-i { display: none; } }

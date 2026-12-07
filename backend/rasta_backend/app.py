@@ -258,6 +258,39 @@ def validate_catalog_metadata(category, barcode, products, sku):
         raise HTTPException(409, "Bu shtrix-kod katalogdagi boshqa mahsulotga biriktirilgan.")
 
 
+def name_key(text: Optional[str]) -> str:
+    """Dublikatni aniqlash uchun nom kaliti: katta-kichik harf, bo'sh joy, tire, nuqta,
+    vergul va o'zbekcha tutuq belgilari (ʻ ‘ ' `) farqi hisobga olinmaydi —
+    "Coca-Cola 1,5 L" va "coca cola 1.5l" bir xil kalit beradi."""
+    return re.sub(r"[\W_]+", "", (text or "").casefold())
+
+
+def find_duplicate_product(products: dict, name: str, brand: Optional[str],
+                           exclude: Optional[str] = None) -> Optional[tuple[str, dict]]:
+    """Katalogda shu nomli (yozilishi biroz farq qilsa ham) mahsulot bormi. Brendlar har
+    ikkalasida ko'rsatilgan va farq qilsa — bu boshqa mahsulot (masalan, ikki ishlab
+    chiqaruvchining bir xil nomli sharbati)."""
+    key, brand_key = name_key(name), name_key(brand)
+    if not key:
+        return None
+    for sku, info in products.items():
+        if sku == exclude or name_key(info.get("name")) != key:
+            continue
+        other_brand = name_key(info.get("brand"))
+        if not brand_key or not other_brand or brand_key == other_brand:
+            return sku, info
+    return None
+
+
+def reject_duplicate_product(products: dict, name: str, brand: Optional[str],
+                             exclude: Optional[str] = None) -> None:
+    found = find_duplicate_product(products, name, brand, exclude)
+    if found:
+        sku, info = found
+        raise HTTPException(409, f"Bu mahsulot katalogda allaqachon bor: “{info['name']}” ({sku}). "
+                                 "Rasmni o'sha mahsulot sahifasidan qo'shing yoki boshqa nom bering.")
+
+
 def save_images(sku: str, imgs: list, prefix: str = "", max_side: Optional[int] = 800) -> list[Path]:
     """Mahsulot rasmlarini saqlash. prefix "c" — javondan o'rgatilgan crop (qayta
     indekslashda augmentatsiyasiz, "crop" sifatida qo'shiladi)."""
@@ -671,6 +704,7 @@ def create_app(cfg: Optional[Config] = None, public: bool = False, *,
             if sku in products:
                 raise HTTPException(409, f"Bu nomdagi mahsulot allaqachon bor ({sku}) — rasmni "
                                          "o'sha mahsulot sahifasidan qo'shing yoki boshqa nom bering")
+            reject_duplicate_product(products, name, brand.strip() or None)
             validate_catalog_metadata(category, barcode, products, sku)
             n = add_with_images(pipe, sku, name, imgs, brand.strip() or None,
                                 extra={"category": category, "barcode": barcode})
@@ -713,6 +747,11 @@ def create_app(cfg: Optional[Config] = None, public: bool = False, *,
             products = pipe.catalog.sku_info()
             if sku not in products:
                 raise HTTPException(404, "Mahsulot topilmadi")
+            # Katalogda avvaldan qolgan dublikatlar kategoriya/shtrix-kod tahririni
+            # to'smasin: tekshiruv faqat nom yoki brend o'zgarganda
+            current = products[sku]
+            if (name_key(name), name_key(brand)) != (name_key(current["name"]), name_key(current.get("brand"))):
+                reject_duplicate_product(products, name, brand.strip() or None, exclude=sku)
             metadata = {**catalog_metadata(products[sku]), **changes}
             validate_catalog_metadata(metadata["category"], metadata["barcode"], products, sku)
             fields = {"name": name, "brand": brand.strip() or None, **metadata}
@@ -962,7 +1001,8 @@ def create_app(cfg: Optional[Config] = None, public: bool = False, *,
             with State.lock:
                 products = pipe.catalog.sku_info()
                 folder = images_root() / sku
-                if sku in products or image_files(sku):
+                if (sku in products or image_files(sku)
+                        or find_duplicate_product(products, name, brand)):
                     skipped.append({"sku_id": sku, "name": name})
                     continue
                 if barcode and (not re.fullmatch(r"[0-9]{4,32}", barcode)

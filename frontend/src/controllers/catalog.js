@@ -1,3 +1,5 @@
+import { t } from "../i18n.js";
+
 export default function mountPage() {
   const $ = id => document.getElementById(id);
   const orgSelect = $("organization");
@@ -17,20 +19,20 @@ export default function mountPage() {
     const headers = token() ? { "X-Admin-Token": token() } : {};
     const response = await rastaFetch(scoped(url), { ...opts, headers });
     if (response.status === 401 && retry && !(await rastaSession).enabled) {
-      const password = prompt("Admin paroli:");
-      if (password === null) throw new Error("Parol kiritilmadi.");
+      const password = prompt(t("Admin paroli:"));
+      if (password === null) throw new Error(t("Parol kiritilmadi."));
       sessionStorage.setItem("rasta-admin", password);
       return api(url, opts, false);
     }
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : "So‘rov bajarilmadi.");
+    if (!response.ok) throw new Error(typeof data.detail === "string" ? window.tServer(data.detail) : t("So‘rov bajarilmadi."));
     return data;
   }
 
   function options(key, values) {
     const select = $(key + "-filter");
     const selected = select.value;
-    select.replaceChildren(new Option("Barchasi", ""), new Option(key === "brand" ? "Brendsiz" : "Kategoriyasiz", "-"));
+    select.replaceChildren(new Option(t("Barchasi"), ""), new Option(key === "brand" ? t("Brendsiz") : t("Kategoriyasiz"), "-"));
     for (const value of values) select.add(new Option(value, "=" + value));
     if ([...select.options].some(option => option.value === selected)) select.value = selected;
   }
@@ -40,15 +42,15 @@ export default function mountPage() {
       const values = [...new Set(all.map(product => product[key]).filter(Boolean))].sort((a, b) => a.localeCompare(b, "uz"));
       options(key, values);
       $(key === "brand" ? "brands" : "categories").replaceChildren(...values.map(value => new Option(value)));
-      $(key + "-count").textContent = key === "brand" ? values.length : `${values.length} ta kategoriya`;
+      $(key + "-count").textContent = key === "brand" ? values.length : t("{n} ta kategoriya", { n: values.length });
     }
     const pictured = all.filter(product => product.images).length, shots = all.reduce((sum, product) => sum + (product.images || 0), 0);
     $("product-count").textContent = all.length;
-    $("barcode-count").textContent = `${all.filter(product => product.barcode).length} tasida shtrix-kod`;
+    $("barcode-count").textContent = t("{n} tasida shtrix-kod", { n: all.filter(product => product.barcode).length });
     $("image-count").textContent = shots;
-    $("image-note").textContent = all.length ? `mahsulotga o‘rtacha ${(shots / all.length).toFixed(1)} ta` : "";
+    $("image-note").textContent = all.length ? t("mahsulotga o‘rtacha {n} ta", { n: (shots / all.length).toFixed(1) }) : "";
     $("ready-count").textContent = all.length ? Math.round(100 * pictured / all.length) + "%" : "—";
-    $("missing-count").textContent = all.length - pictured ? `${all.length - pictured} ta mahsulot rasmsiz` : "hamma mahsulotda rasm bor";
+    $("missing-count").textContent = all.length - pictured ? t("{n} ta mahsulot rasmsiz", { n: all.length - pictured }) : t("hamma mahsulotda rasm bor");
   }
 
   // Katak yoki ro'yxat ko'rinishi: tanlov shu brauzerda eslab qolinadi.
@@ -79,19 +81,19 @@ export default function mountPage() {
           <span class="img">${p.thumb ? `<img src="${esc(scoped(p.thumb))}" alt="" loading="lazy">` : icon("image")}</span>
           <span class="body">
             <strong class="nm">${esc(p.name)}</strong>
-            <span class="catalog-brand">${esc([p.brand, p.category].filter(Boolean).join(" · ") || "Brend va kategoriya kiritilmagan")}</span>
+            <span class="catalog-brand">${esc([p.brand, p.category].filter(Boolean).join(" · ") || t("Brend va kategoriya kiritilmagan"))}</span>
             <span class="catalog-code">${esc(p.sku_id)}${p.barcode ? " · " + esc(p.barcode) : ""}</span>
-            <span class="meta"><span class="chip${p.images ? p.images < 2 ? " catalog-few" : "" : " catalog-no-photo"}">${icon("image")}${p.images ? p.images + " rasm" : "Rasmsiz"}</span>${icon("arrow-right")}</span>
+            <span class="meta"><span class="chip${p.images ? p.images < 2 ? " catalog-few" : "" : " catalog-no-photo"}">${icon("image")}${esc(p.images ? t("{n} rasm", { n: p.images }) : t("Rasmsiz"))}</span>${icon("arrow-right")}</span>
           </span>
         </button>
       </article>`).join("");
     $("empty").hidden = matches.length > 0;
-    $("empty").textContent = all.length ? "Filtrlarga mos mahsulot topilmadi." : "Bu katalog hali bo‘sh.";
+    $("empty").textContent = all.length ? t("Filtrlarga mos mahsulot topilmadi.") : t("Bu katalog hali bo‘sh.");
     $("result-count").textContent = pages > 1
-      ? `${start + 1}–${Math.min(start + pageSize, matches.length)} / ${matches.length} ta mahsulot`
-      : `${matches.length} ta mahsulot`;
+      ? t("{from}–{to} / {n} ta mahsulot", { from: start + 1, to: Math.min(start + pageSize, matches.length), n: matches.length })
+      : t("{n} ta mahsulot", { n: matches.length });
     const filterCount = filters.slice(1).filter(id => $(id).value).length;
-    $("filter-toggle").textContent = filterCount ? `Filtrlar (${filterCount})` : "Filtrlar";
+    $("filter-toggle").textContent = filterCount ? t("Filtrlar ({n})", { n: filterCount }) : t("Filtrlar");
     $("reset").hidden = !filters.some(id => $(id).value);
     $("export").disabled = !matches.length;
     $("bundleExport").disabled = !all.length;
@@ -108,9 +110,9 @@ export default function mountPage() {
     $("bundleExport").disabled = true;
     const status = $("status");
     status.hidden = false;
-    status.textContent = "Katalog yuklanmoqda…";
+    status.textContent = t("Katalog yuklanmoqda…");
     if (readOnly && !orgSelect.value) {
-      status.textContent = "Katalogini ko‘rish uchun korxonani tanlang.";
+      status.textContent = t("Katalogini ko‘rish uchun korxonani tanlang.");
       return;
     }
     try {
@@ -145,7 +147,7 @@ export default function mountPage() {
     return '"' + safe.replaceAll('"', '""') + '"';
   }
   $("export").onclick = () => {
-    const rows = [["SKU", "Nomi", "Brend", "Kategoriya", "Shtrix-kod", "Namuna rasmlari"],
+    const rows = [["SKU", t("Nomi"), t("Brend"), t("Kategoriya"), t("Shtrix-kod"), t("Namuna rasmlari")],
       ...matches.map(p => [p.sku_id, p.name, p.brand, p.category, p.barcode, p.images])];
     const blob = new Blob(["\ufeff" + rows.map(row => row.map(csvCell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
@@ -161,7 +163,7 @@ export default function mountPage() {
     for (const id of ["save", "cancel", "close", "delete-product", "files"]) $(id).disabled = active;
     for (const id of [...fields, "sku"]) $(id).readOnly = active || readOnly || (id === "sku" && !!editing);
     for (const button of dialog.querySelectorAll(".thumbs button")) button.disabled = active;
-    $("save").textContent = active ? "Saqlanmoqda…" : "Saqlash";
+    $("save").textContent = active ? t("Saqlanmoqda…") : t("Saqlash");
   }
 
   function open(product = null) {
@@ -169,8 +171,8 @@ export default function mountPage() {
     $("form").reset();
     setFiles([]);
     $("err").textContent = "";
-    $("dTitle").textContent = readOnly ? "Mahsulot tafsilotlari" : editing ? "Mahsulotni tahrirlash" : "Yangi mahsulot";
-    $("newLbl").textContent = editing ? "Rasm qo‘shish" : "Namuna rasmlari";
+    $("dTitle").textContent = readOnly ? t("Mahsulot tafsilotlari") : editing ? t("Mahsulotni tahrirlash") : t("Yangi mahsulot");
+    $("newLbl").textContent = editing ? t("Rasm qo‘shish") : t("Namuna rasmlari");
     for (const id of fields) $(id).value = editing?.[id] || "";
     $("sku").value = editing?.sku_id || "";
     $("curWrap").hidden = !editing;
@@ -178,7 +180,7 @@ export default function mountPage() {
     $("tip").hidden = readOnly || Boolean(editing);
     $("save").hidden = readOnly;
     $("delete-product").hidden = readOnly || !editing;
-    $("cancel").textContent = readOnly ? "Yopish" : "Bekor qilish";
+    $("cancel").textContent = readOnly ? t("Yopish") : t("Bekor qilish");
     if (editing) renderCur();
     lock(false);
     if (!dialog.open) dialog.showModal();
@@ -203,18 +205,18 @@ export default function mountPage() {
   // ko'rsatiladi — shuning uchun ramka aynan mahsulot ustiga tushadi.
   function shotTile(im) {
     const pct = value => (value * 100).toFixed(2) + "%";
-    const [label, cls] = im.shelf ? ["Javondan", ""] : !im.located ? ["Ajratilmagan", "warn"]
-      : !im.box ? ["Butun rasm", ""] : im.auto ? ["Avto", ""] : ["Qo‘lda", "manual"];
+    const [label, cls] = im.shelf ? [t("Javondan"), ""] : !im.located ? [t("Ajratilmagan"), "warn"]
+      : !im.box ? [t("Butun rasm"), ""] : im.auto ? [t("Avto"), ""] : [t("Qo‘lda"), "manual"];
     const box = im.box ? `<span class="shot-box" style="left:${pct(im.box[0])};top:${pct(im.box[1])};width:${pct(im.box[2] - im.box[0])};height:${pct(im.box[3] - im.box[1])}"></span>` : "";
     const editable = !readOnly && !im.shelf;
     return `<div class="shot-tile"><a class="shot" href="${esc(scoped(im.url))}" ${editable
-      ? `data-edit="${esc(im.name)}" title="Mahsulot chegarasini to‘g‘rilash"` : 'target="_blank" rel="noopener"'}>
-      <img src="${esc(scoped(im.url))}" alt="${im.shelf ? "Javon namunasi" : "Mahsulot namunasi"}" loading="lazy">${box}</a>
-      <span class="shot-badge ${cls}">${label}</span>`
-      + (!readOnly && editing.images.length > 1 ? `<button type="button" data-n="${esc(im.name)}" aria-label="Rasmni o‘chirish">✕</button>` : "") + "</div>";
+      ? `data-edit="${esc(im.name)}" title="${esc(t("Mahsulot chegarasini to‘g‘rilash"))}"` : 'target="_blank" rel="noopener"'}>
+      <img src="${esc(scoped(im.url))}" alt="${esc(im.shelf ? t("Javon namunasi") : t("Mahsulot namunasi"))}" loading="lazy">${box}</a>
+      <span class="shot-badge ${cls}">${esc(label)}</span>`
+      + (!readOnly && editing.images.length > 1 ? `<button type="button" data-n="${esc(im.name)}" aria-label="${esc(t("Rasmni o‘chirish"))}">✕</button>` : "") + "</div>";
   }
   function renderCur() {
-    $("curLbl").textContent = `Mavjud rasmlar · ${editing.images.length} ta`;
+    $("curLbl").textContent = t("Mavjud rasmlar · {n} ta", { n: editing.images.length });
     $("cur").innerHTML = editing.images.map(shotTile).join("");
     for (const img of $("cur").querySelectorAll(".shot img")) {
       const fit = () => {
@@ -235,11 +237,11 @@ export default function mountPage() {
   $("relocate").onclick = async () => {
     if (!editing || busy) return;
     lock(true); $("err").textContent = "";
-    const loader = window.rastaLoader($("form"), ["Mahsulot qidirilmoqda", "Kadrdan ajratilmoqda", "Qayta o‘rganilmoqda"]);
+    const loader = window.rastaLoader($("form"), [t("Mahsulot qidirilmoqda"), t("Kadrdan ajratilmoqda"), t("Qayta o‘rganilmoqda")]);
     try {
       await api("/api/products/" + encodeURIComponent(editing.sku_id) + "/reindex", { method: "POST" });
       await refreshEditing();
-      toast("Mahsulot ajratildi — ramkalarni tekshiring");
+      toast(t("Mahsulot ajratildi — ramkalarni tekshiring"));
       load();
     } catch (error) { $("err").textContent = error.message; }
     finally { loader.stop(); lock(false); }
@@ -252,7 +254,7 @@ export default function mountPage() {
   const clamp = (value, low = 0, high = 1) => Math.min(high, Math.max(low, value));
   function showBox() {
     boxRect.hidden = !boxValue;
-    $("boxState").textContent = boxValue ? "" : "Ramka yo‘q — butun rasm ishlatiladi. Yangi ramka chizish uchun rasm ustida torting.";
+    $("boxState").textContent = boxValue ? "" : t("Ramka yo‘q — butun rasm ishlatiladi. Yangi ramka chizish uchun rasm ustida torting.");
     if (!boxValue) return;
     const [x1, y1, x2, y2] = boxValue;
     Object.assign(boxRect.style, { left: x1 * 100 + "%", top: y1 * 100 + "%", width: (x2 - x1) * 100 + "%", height: (y2 - y1) * 100 + "%" });
@@ -305,7 +307,7 @@ export default function mountPage() {
     if (boxBusy || !boxTarget) return;
     boxBusy = true; $("boxErr").textContent = "";
     for (const id of boxButtons) $(id).disabled = true;
-    const loader = window.rastaLoader($("boxBody"), ["Chegara saqlanmoqda", "Belgilar ajratilmoqda", "Katalog yangilanmoqda"]);
+    const loader = window.rastaLoader($("boxBody"), [t("Chegara saqlanmoqda"), t("Belgilar ajratilmoqda"), t("Katalog yangilanmoqda")]);
     const body = new FormData();
     body.set("box", value === "auto" ? "auto" : JSON.stringify(value && value.map(number => +number.toFixed(4))));
     try {
@@ -315,7 +317,7 @@ export default function mountPage() {
         boxTarget = editing.images.find(image => image.name === boxTarget.name) || boxTarget;
         boxValue = saved.box ? [...saved.box] : null;
         showBox();
-        if (!saved.box) $("boxState").textContent = "Mahsulot avtomatik topilmadi — ramkani qo‘lda chizing.";
+        if (!saved.box) $("boxState").textContent = t("Mahsulot avtomatik topilmadi — ramkani qo‘lda chizing.");
       } else boxDialog.close();
       toast(message);
       load();
@@ -325,8 +327,8 @@ export default function mountPage() {
       for (const id of boxButtons) $(id).disabled = false;
     }
   }
-  $("boxSave").onclick = () => saveBox(boxValue, "Chegara saqlandi — mahsulot qayta o‘rganildi");
-  $("boxAuto").onclick = () => saveBox("auto", "Chegara avtomatik aniqlandi");
+  $("boxSave").onclick = () => saveBox(boxValue, t("Chegara saqlandi — mahsulot qayta o‘rganildi"));
+  $("boxAuto").onclick = () => saveBox("auto", t("Chegara avtomatik aniqlandi"));
   $("boxFull").onclick = () => { if (!boxBusy) { boxValue = null; showBox(); } };
   $("boxClose").onclick = $("boxCancel").onclick = () => { if (!boxBusy) boxDialog.close(); };
   boxDialog.addEventListener("cancel", event => { if (boxBusy) event.preventDefault(); });
@@ -340,21 +342,21 @@ export default function mountPage() {
       return;
     }
     const button = event.target.closest("button[data-n]");
-    if (!button || busy || !confirm("Rasm o‘chirilsinmi? Qolgan rasmlar qayta indekslanadi.")) return;
+    if (!button || busy || !confirm(t("Rasm o‘chirilsinmi? Qolgan rasmlar qayta indekslanadi."))) return;
     lock(true); $("err").textContent = "";
     try {
       await api("/api/products/" + encodeURIComponent(editing.sku_id) + "/images/" + encodeURIComponent(button.dataset.n), { method: "DELETE" });
       editing.images = editing.images.filter(image => image.name !== button.dataset.n);
-      renderCur(); toast("Rasm o‘chirildi"); load();
+      renderCur(); toast(t("Rasm o‘chirildi")); load();
     } catch (error) { $("err").textContent = error.message; }
     finally { lock(false); }
   };
   $("delete-product").onclick = async () => {
-    if (!editing || busy || !confirm(`“${editing.name}” va uning barcha katalog rasmlari o‘chirilsinmi?`)) return;
+    if (!editing || busy || !confirm(t("“{name}” va uning barcha katalog rasmlari o‘chirilsinmi?", { name: editing.name }))) return;
     lock(true); $("err").textContent = "";
     try {
       await api("/api/products/" + encodeURIComponent(editing.sku_id), { method: "DELETE" });
-      dialog.close(); toast("Mahsulot o‘chirildi"); load();
+      dialog.close(); toast(t("Mahsulot o‘chirildi")); load();
     } catch (error) { $("err").textContent = error.message; }
     finally { lock(false); }
   };
@@ -364,7 +366,7 @@ export default function mountPage() {
     files = list;
     previewUrls = files.map(file => URL.createObjectURL(file));
     $("thumbs").innerHTML = previewUrls.map((url, index) => `<div><img src="${url}" alt="">
-      <button type="button" data-index="${index}" aria-label="Tanlangan rasmni olib tashlash">✕</button></div>`).join("");
+      <button type="button" data-index="${index}" aria-label="${esc(t("Tanlangan rasmni olib tashlash"))}">✕</button></div>`).join("");
   }
   $("thumbs").onclick = event => {
     const button = event.target.closest("[data-index]");
@@ -373,7 +375,7 @@ export default function mountPage() {
   function addFiles(list) {
     if (busy || readOnly) return;
     const valid = [...list].filter(file => file.type.startsWith("image/") && file.size <= 20 * 1024 * 1024);
-    $("err").textContent = valid.length === list.length ? "" : "Faqat 20 MB gacha bo‘lgan rasmlarni tanlang.";
+    $("err").textContent = valid.length === list.length ? "" : t("Faqat 20 MB gacha bo‘lgan rasmlarni tanlang.");
     setFiles([...files, ...valid]);
   }
   $("files").onchange = event => { addFiles(event.target.files); event.target.value = ""; };
@@ -387,13 +389,13 @@ export default function mountPage() {
     if (busy || readOnly) return;
     const values = Object.fromEntries(fields.map(id => [id, $(id).value.trim()]));
     if (!values.name || (!editing && !files.length)) {
-      $("err").textContent = values.name ? "Kamida bitta rasm qo‘shing." : "Mahsulot nomini kiriting.";
+      $("err").textContent = values.name ? t("Kamida bitta rasm qo‘shing.") : t("Mahsulot nomini kiriting.");
       return;
     }
     lock(true); $("err").textContent = "";
     const loader = window.rastaLoader($("form"), editing
-      ? ["Rasm o‘qilmoqda", "Belgilar ajratilmoqda", "Katalog yangilanmoqda"]
-      : ["Rasm o‘qilmoqda", "Belgilar ajratilmoqda", "Variantlar yaratilmoqda", "Katalogga yozilmoqda"]);
+      ? [t("Rasm o‘qilmoqda"), t("Belgilar ajratilmoqda"), t("Katalog yangilanmoqda")]
+      : [t("Rasm o‘qilmoqda"), t("Belgilar ajratilmoqda"), t("Variantlar yaratilmoqda"), t("Katalogga yozilmoqda")]);
     const body = new FormData();
     for (const [key, value] of Object.entries(values)) body.set(key, value);
     const savedFiles = new FormData();
@@ -415,8 +417,8 @@ export default function mountPage() {
       if (added) {
         // yangi rasmlar: AI nimani "mahsulot" deb ajratganini darhol ko'rsatamiz
         open(await api("/api/products/" + encodeURIComponent(sku)));
-        toast("Saqlandi — yashil ramkalarni tekshiring");
-      } else { dialog.close(); toast("Mahsulot saqlandi"); }
+        toast(t("Saqlandi — yashil ramkalarni tekshiring"));
+      } else { dialog.close(); toast(t("Mahsulot saqlandi")); }
       load();
     } catch (error) {
       $("err").textContent = error.message;
@@ -431,29 +433,29 @@ export default function mountPage() {
     const file = event.target.files[0];
     event.target.value = "";
     if (!file || busy) return;
-    if (!confirm(`"${file.name}" faylidagi mahsulotlar katalogga qo‘shilsinmi? Katalogda bor mahsulotlar o‘zgarmaydi.`)) return;
+    if (!confirm(t("\"{name}\" faylidagi mahsulotlar katalogga qo‘shilsinmi? Katalogda bor mahsulotlar o‘zgarmaydi.", { name: file.name }))) return;
     busy = true; $("bundleImport").disabled = true;
-    const loader = window.rastaLoader($("catalog-content"), ["Fayl o‘qilmoqda", "Rasmlar tekshirilmoqda", "Belgilar ajratilmoqda", "Katalog yangilanmoqda"], { interval: 2500 });
+    const loader = window.rastaLoader($("catalog-content"), [t("Fayl o‘qilmoqda"), t("Rasmlar tekshirilmoqda"), t("Belgilar ajratilmoqda"), t("Katalog yangilanmoqda")], { interval: 2500 });
     try {
       const body = new FormData(); body.append("file", file);
       const result = await api("/api/catalog/import", { method: "POST", body });
-      const parts = [`${result.added.length} ta mahsulot qo‘shildi`];
-      if (result.skipped.length) parts.push(`${result.skipped.length} tasi katalogda bor edi`);
-      if (result.failed.length) parts.push(`${result.failed.length} tasi qo‘shilmadi`);
+      const parts = [t("{n} ta mahsulot qo‘shildi", { n: result.added.length })];
+      if (result.skipped.length) parts.push(t("{n} tasi katalogda bor edi", { n: result.skipped.length }));
+      if (result.failed.length) parts.push(t("{n} tasi qo‘shilmadi", { n: result.failed.length }));
       toast(parts.join(", "));
-      if (result.failed.length) alert("Qo‘shilmagan mahsulotlar:\n" + result.failed.map(p => `${p.name || p.sku_id}: ${p.reason}`).join("\n"));
+      if (result.failed.length) alert(t("Qo‘shilmagan mahsulotlar:") + "\n" + result.failed.map(p => `${p.name || p.sku_id}: ${window.tServer(p.reason)}`).join("\n"));
     } catch (error) { toast(error.message); }
     finally { loader.stop(); busy = false; $("bundleImport").disabled = false; load(); }
   };
 
   $("reindexAll").onclick = async event => {
-    if (busy || !confirm("Barcha mahsulotlar saqlangan rasmlaridan qayta o‘rganilsinmi? Fonli rasmlarda mahsulot avtomatik ajratib olinadi. Bu bir necha daqiqa olishi mumkin.")) return;
+    if (busy || !confirm(t("Barcha mahsulotlar saqlangan rasmlaridan qayta o‘rganilsinmi? Fonli rasmlarda mahsulot avtomatik ajratib olinadi. Bu bir necha daqiqa olishi mumkin."))) return;
     const button = event.currentTarget;
     busy = true; button.disabled = true;
-    const loader = window.rastaLoader($("catalog-content"), ["Rasmlar o‘qilmoqda", "Mahsulotlar ajratilmoqda", "Belgilar ajratilmoqda", "Katalog yangilanmoqda"], { interval: 2500 });
+    const loader = window.rastaLoader($("catalog-content"), [t("Rasmlar o‘qilmoqda"), t("Mahsulotlar ajratilmoqda"), t("Belgilar ajratilmoqda"), t("Katalog yangilanmoqda")], { interval: 2500 });
     try {
       const result = await api("/api/reindex", { method: "POST" });
-      toast(`${result.reindexed.length} ta mahsulot qayta o‘rganildi`);
+      toast(t("{n} ta mahsulot qayta o‘rganildi", { n: result.reindexed.length }));
     } catch (error) { toast(error.message); }
     finally { loader.stop(); busy = false; button.disabled = false; load(); }
   };
@@ -465,12 +467,12 @@ export default function mountPage() {
     readOnly = Boolean(session.workspaces && session.user?.role === "super_admin");
     if (readOnly) {
       const { organizations } = await api("/api/organizations");
-      orgSelect.replaceChildren(new Option("Korxonani tanlang", ""), ...organizations.map(org =>
-        new Option(org.name + (org.active ? "" : " · To‘xtatilgan"), org.id)));
+      orgSelect.replaceChildren(new Option(t("Korxonani tanlang"), ""), ...organizations.map(org =>
+        new Option(org.name + (org.active ? "" : " · " + t("To‘xtatilgan")), org.id)));
       const selected = new URLSearchParams(location.search).get("organization");
       if (organizations.some(org => String(org.id) === selected)) orgSelect.value = selected;
       $("organization-panel").hidden = false;
-      $("sub").textContent = "Korxonalar katalogini ko‘rish va CSV yuklash";
+      $("sub").textContent = t("Korxonalar katalogini ko‘rish va CSV yuklash");
       orgSelect.onchange = () => {
         const url = new URL(location.href);
         if (orgSelect.value) url.searchParams.set("organization", orgSelect.value);

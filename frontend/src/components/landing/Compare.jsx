@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import LIcon from "./icons.jsx";
+import { t } from "../../landingContent.js";
 
 // Javon surati (Unsplash, bepul litsenziya: photo-1744698515004-a02941fd1718) va Rasta AI shu suratda topgan mahsulotlar.
 // Ramkalar rasmga nisbatan foizda: chap, yuqori, eni, bo'yi, o'xshash mahsulotlar guruhi (rang; 6 — guruhsiz).
@@ -55,7 +56,7 @@ export default function Compare({ text }) {
   return <div className="l-compare" ref={frame} style={{ "--pos": position + "%" }}
     onPointerDown={down} onPointerMove={event => { if (dragging.current) move(event); }}
     onPointerUp={() => { dragging.current = false; }} onPointerCancel={() => { dragging.current = false; }}>
-    <div className="l-compare-layer"><ShelfPhoto eager alt="Do‘kon javoni: to‘rt qatorda sharbat qutilari va shishalari" /></div>
+    <div className="l-compare-layer"><ShelfPhoto eager alt={t("Do‘kon javoni: to‘rt qatorda sharbat qutilari va shishalari")} /></div>
     <div className="l-compare-layer after" aria-hidden="true"><ShelfPhoto marked eager /></div>
 
     <div className="l-compare-tag before">
@@ -70,8 +71,8 @@ export default function Compare({ text }) {
 
     <div className="l-compare-line" aria-hidden="true" />
     <div className="l-compare-handle" role="slider" tabIndex={0} aria-orientation="horizontal"
-      aria-label="Oldin va keyin ko‘rinishini solishtirish" aria-valuemin={0} aria-valuemax={100}
-      aria-valuenow={Math.round(position)} aria-valuetext={`Rasta AI belgilari: javonning ${Math.round(100 - position)} foizi`}
+      aria-label={t("Oldin va keyin ko‘rinishini solishtirish")} aria-valuemin={0} aria-valuemax={100}
+      aria-valuenow={Math.round(position)} aria-valuetext={t("Rasta AI belgilari: javonning {n} foizi", { n: Math.round(100 - position) })}
       onKeyDown={key}><LIcon name="drag" /></div>
   </div>;
 }

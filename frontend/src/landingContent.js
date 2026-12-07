@@ -1,5 +1,10 @@
 // Tashqi sahifa (landing) mazmuni: standart matnlar shu yerda, super admin o'zgartirganlari serverda saqlanadi
 // va shu standartlar ustiga qo'yiladi. Tuzilish (bo'limlar soni, kartalar soni) standartdagidek qoladi.
+import { lang, scoped } from "./i18n.js";
+import landingRu from "./locales/ru/landing.js";
+
+export const t = scoped(landingRu);
+
 const link = (label, href) => ({ label, href });
 
 export const DEFAULTS = {
@@ -102,6 +107,33 @@ export function mergeContent(saved, base = DEFAULTS, path = "") {
     return Object.fromEntries(Object.keys(base).map(key => [key, mergeContent(source[key], base[key], path ? `${path}.${key}` : key)]));
   }
   return typeof saved === typeof base ? saved : base;
+}
+
+// Ko'rsatish uchun tarjima (faqat Landing.jsx ishlatadi; super admin muharriri o'zbekcha mazmun bilan ishlaydi).
+// Admin o'zgartirgan matnlar hozircha faqat o'zbekcha, shuning uchun ruscha mehmon standart matnlarning tarjimasini
+// ko'radi. Tuzilish esa saqlangan mazmundan olinadi: ko'rsatish belgilari, havolalar, aloqa, mijozlar nomi, rasmlar.
+// Saqlangan matnning o'zi lug'atda bo'lsa (masalan, menyu bandlari boshqa tartibda) — uning tarjimasi olinadi.
+const KEEP = new Set(["show", "href", "url", "src", "image"]);
+const NEUTRAL = new Set(["value", "time"]); // raqamlar: admin o'zgartirgan bo'lsa — o'zgarishsiz
+
+function localize(current, base, key) {
+  if (Array.isArray(current)) return current.map((item, i) => localize(item, Array.isArray(base) ? base[i] : undefined, key));
+  if (current && typeof current === "object") {
+    return Object.fromEntries(Object.entries(current).map(([name, value]) => [name, localize(value, base?.[name], name)]));
+  }
+  if (typeof current !== "string" || !current || KEEP.has(key)) return current;
+  const own = t(current);
+  if (own !== current) return own;
+  if (NEUTRAL.has(key) || typeof base !== "string") return current;
+  return t(base);
+}
+
+export function localizeContent(merged) {
+  if (lang === "uz" || !merged) return merged;
+  const content = localize(merged, DEFAULTS, "");
+  content.contact = { ...merged.contact, place: t(merged.contact.place) };
+  content.trust = { ...content.trust, names: merged.trust.names };
+  return content;
 }
 
 // Havola manzili: faqat sahifa ichidagi langar, ichki yo'l, https, pochta va telefon.
