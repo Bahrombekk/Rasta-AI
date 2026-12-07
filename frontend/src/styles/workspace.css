@@ -497,3 +497,10 @@ a.field-row:hover, .store-stat-card:hover { color: var(--accent); }
   .rl-probe { opacity: .7; }
 }
 .why-card #whyText { margin: 0; font-size: 14px; line-height: 1.45; color: var(--ink); }
+/* AI yordamchi (tahlil sahifasi, «Katalogga qo'shish» kartasi) */
+#teach .ai-ask { display: grid; gap: 8px; margin: 0 0 12px; }
+#teach .ai-ask .btn { justify-content: center; }
+#teach .ai-answer { margin: 0; font-size: 13px; line-height: 1.45; color: var(--ink); }
+#teach .ai-answer:empty { display: none; }
+.field-help { margin: -4px 0 12px; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.field-help:empty { display: none; }

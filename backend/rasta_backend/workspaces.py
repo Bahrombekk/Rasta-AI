@@ -8,6 +8,7 @@ import time
 from uuid import uuid4
 
 from .accounts import new_password, username_key
+from .ai_assist import AiAssistant
 from .database import INTEGRITY_ERRORS
 from .field import FieldOperations
 
@@ -71,9 +72,11 @@ class Workspaces:
         database.migrate("004_query_indexes")
         database.migrate("006_site_content")
         database.migrate("007_demo_requests")
+        database.migrate("008_ai_assistant")
         if database.postgres:
             database.migrate("005_tenant_constraints")
         self.field = FieldOperations(self.db)
+        self.ai = AiAssistant(self.db)
         if seed:
             self.seed_default_organization()
 
@@ -175,13 +178,15 @@ class Workspaces:
 
     def organizations(self):
         with self.db() as db:
-            return [dict(row) for row in db.execute("""
+            rows = [dict(row) for row in db.execute("""
                 SELECT o.id, o.name, o.active,
                 (SELECT COUNT(*) FROM members WHERE org_id=o.id) AS members,
                 (SELECT COUNT(*) FROM stores WHERE org_id=o.id) AS stores,
                 (SELECT COUNT(*) FROM reports WHERE org_id=o.id AND submitted IS NOT NULL) AS reports
                 FROM organizations o ORDER BY o.id
             """)]
+        flags = self.ai.organization_flags()
+        return [{**row, "ai_assist": flags.get(row["id"], False)} for row in rows]
 
     def organization_exists(self, org_id):
         with self.db() as db:

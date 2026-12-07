@@ -213,4 +213,12 @@ export default {
   "Parol kiritilmadi": "Пароль не введён",
   "Xatolik": "Ошибка",
   "\"{name}\" ga {n} ta namuna qo'shildi — qayta tahlil…": "В «{name}» добавлено образцов: {n} — повторный анализ…",
+  "AI'dan so'rash": "Спросить ИИ",
+  "AI ko‘rmoqda…": "ИИ смотрит…",
+  "ishonch yuqori": "уверенность высокая",
+  "ishonch o‘rtacha": "уверенность средняя",
+  "ishonch past": "уверенность низкая",
+  "AI: «{name}» ({level}). Tekshiring va «Katalogga qo'shish»ni bosing.": "ИИ: «{name}» ({level}). Проверьте и нажмите «Добавить в каталог».",
+  "AI: katalogda yo‘q — «{name}» ({level}). Nomini tekshiring va yangi mahsulot sifatida qo‘shing.": "ИИ: товара нет в каталоге — «{name}» ({level}). Проверьте название и добавьте как новый товар.",
+  "AI bu mahsulotni aniqlay olmadi.": "ИИ не смог определить этот товар.",
 };

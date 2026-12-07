@@ -430,8 +430,10 @@ export default function mountPage() {
 
   async function platform(days = requestedDays()) {
     heading(t("Platforma statistikasi"), t("Barcha korxonalar, auditlar va tizim holati — bitta ko‘rinishda."),
-      periodLabel + link("/site", t("Landing sahifa"), false, "image") + link("/organizations?create=1", t("Korxona yaratish"), true, "plus"));
+      periodLabel + button("ai-settings", t("AI yordamchi"), "scan", false) + link("/site", t("Landing sahifa"), false, "image")
+      + link("/organizations?create=1", t("Korxona yaratish"), true, "plus"));
     bindPeriod(days, platform);
+    $("ai-settings").onclick = () => aiSettings().catch(showError);
     const [stats, system] = await Promise.all([rastaJson(`/api/platform/overview?days=${days}`), rastaJson("/api/health").catch(() => null)]);
     if ($("days").value !== days) return;
     const audit = stats.audits, before = stats.previous, orgs = stats.health, field = stats.field;
@@ -720,6 +722,31 @@ export default function mountPage() {
     };
   }
 
+  // AI yordamchi (Gemini): kalit faqat serverda saqlanadi, sahifaga qisqartirilgan ko'rinishi qaytadi
+  async function aiSettings() {
+    const current = await rastaJson("/api/platform/ai");
+    const keyHelp = current.configured ? t("Saqlangan kalit: {hint}. O‘zgartirish uchun yangisini kiriting.", { hint: current.key_hint })
+      : t("Google AI Studio’dan olingan Gemini API kaliti.");
+    openEditor(t("AI yordamchi sozlamalari"),
+      `<p class="field-help">${esc(t("Korxona admini javondagi noaniq mahsulotni AI’dan so‘raydi: tanlangan qutilar rasmi Google Gemini’ga yuboriladi. Har bir korxonaga alohida «Boshqarish → Sozlamalar»dan yoqiladi."))}</p>
+      <label class="field"><span>${t("API kalit")}</span><input class="input" name="key" type="password" autocomplete="off" maxlength="200" placeholder="${esc(current.key_hint || "AIza…")}"></label>
+      <p class="field-help">${esc(keyHelp)}</p>
+      ${field(t("Model"), "model", 'maxlength="80" required')}
+      ${field(t("Korxona uchun kunlik limit (rasm)"), "daily_limit", 'type="number" min="1" max="100000" required')}
+      ${current.configured ? `<label class="check-field field"><input type="checkbox" name="remove"><span>${t("Kalitni o‘chirish")}</span></label>
+      <button class="btn" type="button" id="ai-test">${t("Kalitni tekshirish")}</button><p class="field-help" id="ai-test-result" role="status"></p>` : ""}`,
+      async values => {
+        const key = values.remove ? "" : (values.key.trim() || null);
+        await rastaJson("/api/platform/ai", "PUT", { provider: "gemini", model: values.model, daily_limit: Number(values.daily_limit), key });
+      }, current);
+    if (current.configured) $("ai-test").onclick = async () => {
+      const result = $("ai-test-result");
+      result.textContent = t("Tekshirilmoqda…");
+      try { await rastaJson("/api/platform/ai/test", "POST", {}); result.textContent = t("Kalit ishlayapti."); }
+      catch (error) { result.textContent = error.message; }
+    };
+  }
+
   async function organizations() {
     const orgId = Number(queries.get("id"));
     const { organizations: rows } = await rastaJson("/api/organizations");
@@ -776,8 +803,10 @@ export default function mountPage() {
       + periodLabel + button("edit-org", t("Sozlamalar"), "building", false) + button("add-member", t("Admin yaratish")),
       ["/organizations", t("Korxonalar")]);
     bindPeriod(days, next => organizationDetails(org, next));
-    $("edit-org").onclick = () => openEditor(t("Korxona sozlamalari"), nameField(t("Korxona nomi")) + activeField, async values => {
-      await rastaJson(`/api/organizations/${org.id}`, "PATCH", {name:values.name, active: Boolean(values.active)});
+    const aiField = `<label class="check-field field"><input type="checkbox" name="ai_assist"><span>${t("AI yordamchi")}</span></label>
+      <p class="field-help">${esc(t("Yoqilsa, korxona admini noaniq mahsulotni AI’dan so‘ray oladi: tanlangan qutilar rasmi Google Gemini’ga yuboriladi."))}</p>`;
+    $("edit-org").onclick = () => openEditor(t("Korxona sozlamalari"), nameField(t("Korxona nomi")) + activeField + aiField, async values => {
+      await rastaJson(`/api/organizations/${org.id}`, "PATCH", {name:values.name, active: Boolean(values.active), ai_assist: Boolean(values.ai_assist)});
       await render(organizations);
     }, org);
     const stats = await rastaJson(`/api/organizations/${org.id}/overview?days=${days}`);

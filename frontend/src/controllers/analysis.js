@@ -10,11 +10,15 @@ export default function mountPage() {
   let file = null, img = null, pts = [], drawing = false, closed = false;
   let R = null, showBoxes = true, hl = null, hlGroup = null, hlFlavour = null, analysis = null, pendingImage = null;
   let canTeach = false;
+  let aiReady = false;              // korxonaga AI yordamchi yoqilgan (super admin)
   let activeVisit = null;
   let agent = false;
   const sendForm = $("sendForm");
   rastaSession.then(async session => {
     canTeach = !session.workspaces || session.user?.role === "org_admin";
+    if (session.workspaces && canTeach) {
+      rastaJson("/api/ai/status").then(state => { aiReady = state.enabled; teachUi(); }).catch(() => {});
+    }
     $("historyLink").hidden = !session.workspaces;
     $("submitPhase").hidden = !session.workspaces;
     agent = session.workspaces && session.user?.role === "operator";
@@ -767,12 +771,51 @@ export default function mountPage() {
     });
     $("teachTitle").textContent = t("Tanlangan: {n} ta mahsulot", { n: sel.size });
     $("teachErr").textContent = "";
+    $("aiAsk").hidden = !aiReady || sel.size === 0;
+    $("aiAnswer").textContent = "";
     if (sel.size >= 1 && !products.length) loadProducts();
     if (sel.size && R) {                       // tanlangan qutilar tanilgan bo'lsa — o'sha mahsulotni oldindan tanlash
       const s0 = R.detections[[...sel][0]].s;
       if (s0 && products.some(p => p.sku_id === s0)) $("teachSku").value = s0;
     }
   }
+  // AI yordamchi: tanlangan qutilarning eng kattalaridan 3 tasi AI'ga yuboriladi (pul tejaladi). Javob faqat
+  // formani to'ldiradi — katalogga foydalanuvchi «Katalogga qo'shish»ni bosgandagina qo'shiladi.
+  $("aiAskGo").onclick = async () => {
+    const area = i => { const [x1, y1, x2, y2] = R.detections[i].b; return (x2 - x1) * (y2 - y1); };
+    const chosen = [...sel].sort((a, b) => area(b) - area(a)).slice(0, 3);
+    const fd = new FormData(); fd.append("image", file);
+    fd.append("boxes", JSON.stringify(chosen.map(i => R.detections[i].b)));
+    const b = $("aiAskGo"), answer = $("aiAnswer");
+    b.disabled = true; b.innerHTML = `<span class="spin"></span> ${esc(t("AI ko‘rmoqda…"))}`;
+    answer.textContent = ""; $("teachErr").textContent = "";
+    try {
+      const r = await rastaFetch("/api/ai/suggest", { method: "POST", body: fd });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(typeof d.detail === "string" ? tServer(d.detail) : t("Xatolik"));
+      const suggestions = d.suggestions;
+      const levels = { high: 3, medium: 2, low: 1 };
+      const votes = new Map();
+      suggestions.filter(s => s.sku_id).forEach(s => votes.set(s.sku_id, (votes.get(s.sku_id) || 0) + levels[s.confidence]));
+      const best = [...votes].sort((x, y) => y[1] - x[1])[0];
+      const confidence = { high: t("ishonch yuqori"), medium: t("ishonch o‘rtacha"), low: t("ishonch past") };
+      if (best) {
+        const top = suggestions.find(s => s.sku_id === best[0]);
+        if (!products.length) await loadProducts();
+        $("teachSku").value = best[0]; $("teachNew").hidden = true;
+        answer.textContent = t("AI: «{name}» ({level}). Tekshiring va «Katalogga qo'shish»ni bosing.",
+          { name: top.name + (top.brand ? " · " + top.brand : ""), level: confidence[top.confidence] });
+      } else {
+        const read = suggestions.find(s => s.ai_name);
+        if (read) {
+          await startNewProduct(read.ai_name, read.ai_brand);
+          answer.textContent = t("AI: katalogda yo‘q — «{name}» ({level}). Nomini tekshiring va yangi mahsulot sifatida qo‘shing.",
+            { name: read.ai_name, level: confidence[read.confidence] });
+        } else answer.textContent = t("AI bu mahsulotni aniqlay olmadi.");
+      }
+    } catch (e) { $("teachErr").textContent = e.message; }
+    finally { b.disabled = false; b.textContent = t("AI'dan so'rash"); }
+  };
   $("teachCancel").onclick = () => { sel.clear(); picked = -1; teachUi(); whyUi(); draw(); };
   $("teachGo").onclick = async () => {
     const fd = new FormData(); fd.append("image", file);
