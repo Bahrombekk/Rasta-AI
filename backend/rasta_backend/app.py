@@ -33,6 +33,7 @@ from starlette.concurrency import run_in_threadpool
 from rasta.config import ROOT, Config, resolve_path
 from rasta.inference import InferenceUnavailable, RemoteInference
 from .accounts import Accounts, SESSION_COOKIE
+from .ai_assist import MAX_IMAGES as AI_MAX_IMAGES, AiError
 from .session_api import session_router
 from .workspace_api import router as workspace_router
 from .field_api import router as field_router
@@ -335,6 +336,41 @@ def save_images(sku: str, imgs: list, prefix: str = "", max_side: Optional[int] 
     return saved
 
 
+def parse_boxes(boxes: str, limit: int = 600) -> np.ndarray:
+    """Tahlil javobidagi qutilar (JSON [[x1,y1,x2,y2], ...]) — tekshirilgan massiv."""
+    try:
+        bx = np.asarray(json.loads(boxes), dtype=float)
+        if bx.size == 0:
+            raise HTTPException(400, "Kamida bitta mahsulotni tanlang")
+        if bx.ndim != 2 or bx.shape[1] != 4 or len(bx) > limit or not np.isfinite(bx).all():
+            raise ValueError
+    except (ValueError, TypeError, OverflowError):
+        raise HTTPException(400, "Qutilar noto'g'ri")
+    return bx
+
+
+def crop_boxes(img: np.ndarray, bx: np.ndarray, pad: float = 0.0) -> list[np.ndarray]:
+    """Qutilarni rasmdan kesish (pad — har tomondan quti o'lchamiga nisbatan qo'shimcha joy)."""
+    h, w = img.shape[:2]
+    crops = []
+    for x1, y1, x2, y2 in bx:
+        px, py = (x2 - x1) * pad, (y2 - y1) * pad
+        x1, y1 = max(0, int(x1 - px)), max(0, int(y1 - py))
+        x2, y2 = min(w, int(round(x2 + px))), min(h, int(round(y2 + py)))
+        if x2 - x1 >= 8 and y2 - y1 >= 8:
+            crops.append(np.ascontiguousarray(img[y1:y2, x1:x2]))
+    if not crops:
+        raise HTTPException(400, "Tanlangan qutilar juda kichik")
+    return crops
+
+
+def jpeg_bytes(pixels: np.ndarray, max_side: int = 384) -> bytes:
+    with Image.fromarray(pixels) as im, io.BytesIO() as buf:
+        im.thumbnail((max_side, max_side))
+        im.save(buf, "JPEG", quality=85)
+        return buf.getvalue()
+
+
 def box_file(image_path: Path) -> Path:
     """Namuna rasmidagi mahsulot qutisi saqlanadigan yondosh fayl (000.jpg -> 000.box.json)."""
     return image_path.with_suffix(".box.json")
@@ -633,7 +669,7 @@ def create_app(cfg: Optional[Config] = None, public: bool = False, *,
             catalog_read = (path == "/api/products" or path.startswith(("/api/products/", "/media/"))
                             or path == "/api/catalog/export")
             catalog_action = ((catalog_read and not path.startswith("/media/"))
-                              or path in {"/api/teach", "/api/reindex", "/api/catalog/import"})
+                              or path in {"/api/teach", "/api/reindex", "/api/catalog/import", "/api/ai/suggest"})
             analysis_action = path == "/api/analyze" or path.startswith(("/api/analyze/", "/media/"))
             selected = request.query_params.get("organization")
             platform_read = catalog_read and request.method in {"GET", "HEAD"} and user.get("role") == "super_admin"
@@ -885,26 +921,11 @@ def create_app(cfg: Optional[Config] = None, public: bool = False, *,
         """
         check_admin(x_admin_token)
         img = read_image(read_upload(image))
-        try:
-            bx = np.asarray(json.loads(boxes), dtype=float)
-            if bx.size == 0:
-                raise HTTPException(400, "Kamida bitta mahsulotni tanlang")
-            if bx.ndim != 2 or bx.shape[1] != 4 or len(bx) > 600 or not np.isfinite(bx).all():
-                raise ValueError
-        except (ValueError, TypeError, OverflowError):
-            raise HTTPException(400, "Qutilar noto'g'ri")
+        bx = parse_boxes(boxes)
         name = name.strip()
         if not sku_id and not name:
             raise HTTPException(400, "Mahsulot nomini kiriting")
-        h, w = img.shape[:2]
-        crops = []
-        for x1, y1, x2, y2 in bx:
-            x1, y1 = max(0, int(x1)), max(0, int(y1))
-            x2, y2 = min(w, int(round(x2))), min(h, int(round(y2)))
-            if x2 - x1 >= 8 and y2 - y1 >= 8:
-                crops.append(np.ascontiguousarray(img[y1:y2, x1:x2]))
-        if not crops:
-            raise HTTPException(400, "Tanlangan qutilar juda kichik")
+        crops = crop_boxes(img, bx)
         pipe = get_pipe()
         sku = sku_id or slug(name)
         with State.lock:
@@ -919,6 +940,26 @@ def create_app(cfg: Optional[Config] = None, public: bool = False, *,
             n = add_with_images(pipe, sku, name, crops, brand.strip() or None, prefix="c",
                                 max_side=None, augment=False, source="crop", extra=metadata)
         return {"sku_id": sku, "name": name, "added": len(crops), "vectors": n}
+
+    @app.post("/api/ai/suggest")
+    def ai_suggest(image: UploadFile = File(...), boxes: str = Form(...)):
+        """Tanlangan qutilar uchun AI (Gemini) taklifi: katalogdagi qaysi mahsulot. Faqat taklif —
+        katalogga /api/teach orqali, inson tasdiqlagandan keyin qo'shiladi."""
+        if workspaces is None:
+            raise HTTPException(404)
+        img = read_image(read_upload(image))
+        bx = parse_boxes(boxes, AI_MAX_IMAGES)
+        crops = [jpeg_bytes(crop) for crop in crop_boxes(img, bx, pad=0.08)]
+        pipe = get_pipe()
+        with State.lock:
+            catalog = [{"sku_id": sku, "name": v["name"], "brand": v.get("brand")}
+                       for sku, v in pipe.catalog.sku_info().items()]
+        catalog.sort(key=lambda r: ((r.get("brand") or "").lower(), r["name"].lower()))
+        try:
+            suggestions = workspaces.ai.suggest(organization_scope.get(), crops, catalog)
+        except AiError as exc:
+            raise HTTPException(exc.status, str(exc)) from exc
+        return {"suggestions": suggestions}
 
     @app.post("/api/reindex")
     def reindex(x_admin_token: Optional[str] = Header(None)):

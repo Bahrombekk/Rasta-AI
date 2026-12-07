@@ -8,6 +8,7 @@ from typing import Literal
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 
+from .ai_assist import AiError
 from .session_api import AdminUpdate, Login
 from .workspaces import TASHKENT
 
@@ -47,6 +48,15 @@ class Organization(Login):
 class OrganizationUpdate(BaseModel):
     name: str = Field(max_length=100)
     active: bool
+    ai_assist: bool | None = None
+
+
+class AiSettings(BaseModel):
+    provider: Literal["gemini", "claude", "openai"] = "gemini"
+    model: str = Field(default="", max_length=80)
+    daily_limit: int = Field(default=500, ge=1, le=100_000)
+    key: str | None = Field(default=None, max_length=300)   # None — eski kalit qoladi, "" — o'chiriladi
+    organizations: list[int] | None = Field(default=None, max_length=10_000)   # AI yoqilgan korxonalar
 
 
 class Store(BaseModel):
@@ -191,7 +201,33 @@ def router(workspaces):
         actor = require(request, "super_admin")
         if not validate(workspaces.update_org, org_id, body.name, body.active, actor["id"]):
             raise HTTPException(404, "Korxona topilmadi.")
+        if body.ai_assist is not None:
+            workspaces.ai.set_enabled(org_id, body.ai_assist)
         return {"ok": True}
+
+    @api.get("/platform/ai")
+    def ai_settings(request: Request):
+        require(request, "super_admin")
+        return workspaces.ai.settings()
+
+    @api.put("/platform/ai")
+    def save_ai_settings(request: Request, body: AiSettings):
+        actor = require(request, "super_admin")
+        return validate(workspaces.ai.save_settings, body.provider, body.model, body.daily_limit, body.key, actor["id"],
+                        body.organizations)
+
+    @api.post("/platform/ai/test")
+    def test_ai_settings(request: Request):
+        require(request, "super_admin")
+        try:
+            return workspaces.ai.check_key()
+        except AiError as exc:
+            raise HTTPException(exc.status, str(exc)) from exc
+
+    @api.get("/ai/status")
+    def ai_status(request: Request):
+        user = require(request, "org_admin")
+        return workspaces.ai.status(user["org_id"])
 
     @api.get("/organizations/{org_id}/members")
     def org_admins(request: Request, org_id: int):

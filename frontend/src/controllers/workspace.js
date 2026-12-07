@@ -430,8 +430,10 @@ export default function mountPage() {
 
   async function platform(days = requestedDays()) {
     heading(t("Platforma statistikasi"), t("Barcha korxonalar, auditlar va tizim holati — bitta ko‘rinishda."),
-      periodLabel + link("/site", t("Landing sahifa"), false, "image") + link("/organizations?create=1", t("Korxona yaratish"), true, "plus"));
+      periodLabel + button("ai-settings", t("AI yordamchi"), "scan", false) + link("/site", t("Landing sahifa"), false, "image")
+      + link("/organizations?create=1", t("Korxona yaratish"), true, "plus"));
     bindPeriod(days, platform);
+    $("ai-settings").onclick = () => aiSettings().catch(showError);
     const [stats, system] = await Promise.all([rastaJson(`/api/platform/overview?days=${days}`), rastaJson("/api/health").catch(() => null)]);
     if ($("days").value !== days) return;
     const audit = stats.audits, before = stats.previous, orgs = stats.health, field = stats.field;
@@ -720,12 +722,60 @@ export default function mountPage() {
     };
   }
 
+  // AI yordamchi (Gemini): kalit faqat serverda saqlanadi, sahifaga qisqartirilgan ko'rinishi qaytadi
+  async function aiSettings() {
+    const [current, { organizations: orgs }] = await Promise.all([rastaJson("/api/platform/ai"), rastaJson("/api/organizations")]);
+    const names = { gemini: "Google Gemini", claude: "Anthropic Claude", openai: "OpenAI ChatGPT" };
+    const sources = { gemini: t("Google AI Studio’dan olingan Gemini API kaliti."),
+      claude: t("Anthropic Console’dan olingan Claude API kaliti."), openai: t("OpenAI platformasidan olingan API kalit.") };
+    openEditor(t("AI yordamchi sozlamalari"),
+      `<p class="field-help">${esc(t("Korxona admini javondagi noaniq mahsulotni AI’dan so‘raydi: tanlangan qutilar rasmi tanlangan AI provayderiga yuboriladi."))}</p>
+      <label class="field"><span>${t("AI provayderi")}</span><select class="input" name="provider">${Object.keys(current.providers).map(name =>
+        `<option value="${name}">${names[name] || name}</option>`).join("")}</select></label>
+      <label class="field"><span>${t("API kalit")}</span><input class="input" name="key" type="password" autocomplete="off" maxlength="300"></label>
+      <p class="field-help" id="ai-key-help"></p>
+      <label class="check-field field" id="ai-remove"><input type="checkbox" name="remove"><span>${t("Kalitni o‘chirish")}</span></label>
+      ${field(t("Model"), "model", 'maxlength="80" required')}
+      ${field(t("Korxona uchun kunlik limit (rasm)"), "daily_limit", 'type="number" min="1" max="100000" required')}
+      <fieldset class="field ai-orgs"><legend>${t("AI yoqilgan korxonalar")}</legend>
+        ${orgs.length ? orgs.map(org => `<label class="check-field"><input type="checkbox" name="org" value="${org.id}"${org.ai_assist ? " checked" : ""}><span>${esc(org.name)}</span></label>`).join("")
+          : `<p class="field-help">${t("Hali korxona yo‘q.")}</p>`}
+        <p class="field-help">${esc(t("Belgilangan korxonalarning javon rasmlari AI provayderiga yuboriladi. Faqat rozi bo‘lgan korxonalarni belgilang."))}</p></fieldset>
+      ${current.configured ? `<button class="btn" type="button" id="ai-test">${t("Saqlangan kalitni tekshirish")}</button><p class="field-help" id="ai-test-result" role="status"></p>` : ""}`,
+      async values => {
+        const key = values.remove ? "" : (values.key.trim() || null);
+        const chosen = [...document.querySelectorAll('#editor-fields input[name="org"]:checked')].map(input => Number(input.value));
+        await rastaJson("/api/platform/ai", "PUT", { provider: values.provider, model: values.model, daily_limit: Number(values.daily_limit), key, organizations: chosen });
+        if (path === "/organizations") await render(organizations);
+      }, current);
+    const form = $("editor-fields"), select = form.querySelector('[name="provider"]'), model = form.querySelector('[name="model"]');
+    const showProvider = () => {
+      const info = current.providers[select.value];
+      form.querySelector('[name="key"]').placeholder = info.key_hint || "";
+      form.querySelector('[name="remove"]').checked = false;
+      $("ai-remove").hidden = !info.configured;
+      $("ai-key-help").textContent = info.configured
+        ? t("Saqlangan kalit: {hint}. O‘zgartirish uchun yangisini kiriting.", { hint: info.key_hint }) : sources[select.value] || "";
+      model.value = info.model;
+    };
+    select.onchange = showProvider;
+    showProvider();
+    if (current.configured) $("ai-test").onclick = async () => {
+      const result = $("ai-test-result");
+      result.textContent = t("Tekshirilmoqda…");
+      try { await rastaJson("/api/platform/ai/test", "POST", {}); result.textContent = t("Kalit ishlayapti."); }
+      catch (error) { result.textContent = error.message; }
+    };
+  }
+
   async function organizations() {
     const orgId = Number(queries.get("id"));
     const { organizations: rows } = await rastaJson("/api/organizations");
     const selected = rows.find(row => row.id === orgId);
     if (selected) { await organizationDetails(selected); return; }
-    heading(t("Korxonalar"), t("Platformadagi korxonalar va ularning ish maydonlari."), button("add-org", t("Korxona yaratish")));
+    heading(t("Korxonalar"), t("Platformadagi korxonalar va ularning ish maydonlari."),
+      button("ai-settings", t("AI yordamchi"), "scan", false) + button("add-org", t("Korxona yaratish")));
+    $("ai-settings").onclick = () => aiSettings().catch(showError);
     const totals = rows.reduce((acc,row) => ({active: acc.active + row.active, members: acc.members + row.members,
       reports: acc.reports + row.reports}), {active:0,members:0,reports:0});
     body.innerHTML = `<div class="work-metrics">${metric(t("Korxonalar"), count(rows.length), "building")}
@@ -739,7 +789,7 @@ export default function mountPage() {
           `<button type="button" class="v2chip" data-org-list="${key}" aria-pressed="${!i}">${label}<small>${count(total)}</small></button>`).join("")}</div>
         ${table([t("Korxona"),t("Holat"),t("Hisoblar"),t("Do‘konlar"),t("Auditlar"),""], rows.map(row => `<tr data-org-row="${row.active ? "active" : "off"}" data-name="${esc(row.name.toLowerCase())}">
           <td><div class="member-cell"><b aria-hidden="true">${esc(row.name.slice(0, 1).toUpperCase())}</b><strong>${esc(row.name)}</strong></div></td>
-          <td>${tag(row.active ? t("Faol") : t("To‘xtatilgan"),row.active ? "approved" : "returned")}</td>
+          <td>${tag(row.active ? t("Faol") : t("To‘xtatilgan"),row.active ? "approved" : "returned")}${row.ai_assist ? " " + tag(t("AI yoqilgan"), "submitted") : ""}</td>
           <td>${count(row.members)}</td><td>${count(row.stores)}</td><td>${count(row.reports)}</td>
           <td><div class="page-actions">${link(`/admin?organization=${row.id}`,t("Katalog"))}
             ${link(`/organizations?id=${row.id}`,t("Boshqarish"))}</div></td></tr>`).join(""))}
@@ -776,8 +826,10 @@ export default function mountPage() {
       + periodLabel + button("edit-org", t("Sozlamalar"), "building", false) + button("add-member", t("Admin yaratish")),
       ["/organizations", t("Korxonalar")]);
     bindPeriod(days, next => organizationDetails(org, next));
-    $("edit-org").onclick = () => openEditor(t("Korxona sozlamalari"), nameField(t("Korxona nomi")) + activeField, async values => {
-      await rastaJson(`/api/organizations/${org.id}`, "PATCH", {name:values.name, active: Boolean(values.active)});
+    const aiField = `<label class="check-field field"><input type="checkbox" name="ai_assist"><span>${t("AI yordamchi")}</span></label>
+      <p class="field-help">${esc(t("Yoqilsa, korxona admini noaniq mahsulotni AI’dan so‘ray oladi: tanlangan qutilar rasmi AI provayderiga yuboriladi."))}</p>`;
+    $("edit-org").onclick = () => openEditor(t("Korxona sozlamalari"), nameField(t("Korxona nomi")) + activeField + aiField, async values => {
+      await rastaJson(`/api/organizations/${org.id}`, "PATCH", {name:values.name, active: Boolean(values.active), ai_assist: Boolean(values.ai_assist)});
       await render(organizations);
     }, org);
     const stats = await rastaJson(`/api/organizations/${org.id}/overview?days=${days}`);

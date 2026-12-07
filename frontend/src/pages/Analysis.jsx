@@ -113,6 +113,10 @@ export default function Analysis() {
               </section>
               <section className="card card-pad" id="teach" hidden>
                 <p className="section-title" id="teachTitle">{t("Tanlangan")}</p>
+                <div className="ai-ask" id="aiAsk" hidden>
+                  <button className="btn" id="aiAskGo" type="button">{t("AI'dan so'rash")}</button>
+                  <p className="ai-answer" id="aiAnswer" role="status" aria-live="polite"></p>
+                </div>
                 <label className="field"><span>{t("Bu qaysi mahsulot?")}</span>
                   <select className="input" id="teachSku"></select></label>
                 <div id="teachNew" hidden>

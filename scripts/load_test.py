@@ -53,7 +53,7 @@ class Stats:
             values = sorted(values)
             return values[min(len(values) - 1, int(round(p / 100 * (len(values) - 1))))]
         total = sum(len(v) for v in self.times.values())
-        print(f"\n{total} ta so'rov, {wall:.0f} s ({total / max(wall, 1e-9):.1f} so'rov/s)\n")
+        print(f"\n{total} ta so'rov, {wall:.0f} s ({total / max(wall, 1):.1f} so'rov/s)\n")
         print(f"{'sorov':24} {'soni':>6} {'xato':>6} {'p50':>8} {'p95':>8} {'max':>8}  javob kodlari")
         for name in sorted(self.times):
             values, codes = self.times[name], self.codes[name]
@@ -76,7 +76,13 @@ async def timed(stats, name, coro):
 
 async def analyze(client, stats, image: bytes):
     files = {"image": ("shelf.jpg", image, "image/jpeg")}
-    return await timed(stats, "api/analyze", client.post("/api/analyze", files=files))
+    response = await timed(stats, "api/analyze", client.post("/api/analyze", files=files))
+    if response is not None and response.status_code == 200:
+        # serverning o'zi o'lchagan tahlil vaqti (navbat va tarmoqsiz) — farqi kutish va yuklash
+        server_ms = response.json().get("time_ms")
+        if isinstance(server_ms, (int, float)):
+            stats.add("  (server ichida)", server_ms / 1000, 200)
+    return response
 
 
 async def virtual_user(index, args, account, stats, image, start_gate, burst_gate):
@@ -87,6 +93,10 @@ async def virtual_user(index, args, account, stats, image, start_gate, burst_gat
         login = await timed(stats, "api/session/login", client.post(
             "/api/session/login", json={"username": username, "password": password}))
         if login is None or login.status_code != 200:
+            detail = login.json().get("detail") if login is not None and login.headers.get(
+                "content-type", "").startswith("application/json") else None
+            print(f"[{index}] {username!r} kira olmadi: {login.status_code if login else 'tarmoq xatosi'} {detail or ''}",
+                  flush=True)
             return
         await start_gate.wait()
         if args.burst:
@@ -120,7 +130,7 @@ async def main():
     parser.add_argument("--timeout", type=float, default=300)
     args = parser.parse_args()
 
-    accounts = [tuple(line.strip().split(":", 1)) for line in args.accounts.read_text(encoding="utf-8").splitlines()
+    accounts = [tuple(line.strip().split(":", 1)) for line in args.accounts.read_text(encoding="utf-8-sig").splitlines()
                 if ":" in line and not line.lstrip().startswith("#")]
     if not accounts:
         raise SystemExit("Hisoblar fayli bo'sh")
