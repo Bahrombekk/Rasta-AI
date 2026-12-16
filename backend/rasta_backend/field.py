@@ -150,6 +150,11 @@ class FieldOperations:
             return bool(conn.execute("UPDATE field_tasks SET status='cancelled' WHERE id=? AND org_id=? AND status='pending'",
                                      (task_id, org_id)).rowcount)
 
+    def set_due(self, org_id, task_id, due):
+        with self.db() as conn:
+            return bool(conn.execute("UPDATE field_tasks SET due=? WHERE id=? AND org_id=? AND status='pending'",
+                                     (due, task_id, org_id)).rowcount)
+
     def snapshot(self, user):
         is_admin = user["role"] == "org_admin"
         args = (user["org_id"],) if is_admin else (user["org_id"], user["id"])
@@ -197,7 +202,8 @@ class FieldOperations:
             return result
 
     def overview(self, org_id, days, store_id=None):
-        today = datetime.now(LOCAL_TZ).date()
+        now = datetime.now(LOCAL_TZ)
+        today = now.date()
         start = today - timedelta(days=days - 1)
         stamp = int(datetime.combine(start, datetime.min.time(), LOCAL_TZ).timestamp())
         window = (org_id, stamp, stamp + days * 86400)
@@ -243,9 +249,9 @@ class FieldOperations:
                 WHERE v.org_id=? AND v.started>=? AND v.started<? AND v.store_id=? ORDER BY v.started DESC,v.id DESC LIMIT 8
             """, (*window, store_id))] if store_id is not None else []
             backlog = dict(conn.execute("""
-                SELECT COUNT(*) AS pending,COUNT(CASE WHEN due<? THEN 1 END) AS overdue
+                SELECT COUNT(*) AS pending,COUNT(CASE WHEN due<(CASE WHEN LENGTH(due)>10 THEN ? ELSE ? END) THEN 1 END) AS overdue
                 FROM field_tasks WHERE org_id=? AND status='pending' AND (CAST(? AS BIGINT) IS NULL OR store_id=?)
-            """, (today.isoformat(), org_id, store_id, store_id)).fetchone())
+            """, (now.strftime("%Y-%m-%dT%H:%M"), today.isoformat(), org_id, store_id, store_id)).fetchone())
         keys = ("visits", "finished", "units", "audits", "products", "recognized", "gaps", "tasks_done")
         totals = {key: sum(row[key] for row in rows) for key in keys}
         return {"totals": totals, "stores": rows, "visited_stores": sum(row["visits"] > 0 for row in rows),

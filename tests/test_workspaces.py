@@ -129,6 +129,26 @@ def test_organization_boundaries_and_shelf_review(tmp_path, monkeypatch, workspa
         assert field["totals"]["audits"] == field["visited_stores"] == 1
         assert field["delivery_items"][0]["units"] == 6
         assert other.get("/api/field/overview", params={"store_id": store}).status_code == 404
+        timed = admin.post("/api/field/tasks", headers=HEADERS, json={
+            "store_id": store, "agent_id": member_id, "title": "Timed", "kind": "other", "due": "2020-01-02T09:30",
+        })
+        due_url = f"/api/field/tasks/{timed.json()['id']}/due"
+        assert admin.get("/api/field").json()["tasks"][0]["due"] == "2020-01-02T09:30"
+        assert admin.get("/api/field/overview").json()["backlog"] == {"pending": 1, "overdue": 1}
+        assert admin.put(due_url, headers=HEADERS, json={"due": "2999-01-01"}).status_code == 200
+        assert admin.get("/api/field/overview").json()["backlog"] == {"pending": 1, "overdue": 0}
+        assert operator.get("/api/field").json()["tasks"][0]["due"] == "2999-01-01"
+        for wrong in ("2026-13-40", "ertaga", "2026-01-01T25:00", "2026-01-01 10:00"):
+            assert admin.put(due_url, headers=HEADERS, json={"due": wrong}).status_code == 422
+            assert admin.post("/api/field/tasks", headers=HEADERS, json={
+                "store_id": store, "agent_id": member_id, "title": "Bad", "kind": "other", "due": wrong,
+            }).status_code == 422
+        assert operator.put(due_url, headers=HEADERS, json={"due": "2999-01-02"}).status_code == 403
+        assert other.put(due_url, headers=HEADERS, json={"due": "2999-01-02"}).status_code == 404
+        assert admin.put(due_url, headers=HEADERS, json={"due": None}).status_code == 200
+        assert admin.get("/api/field").json()["tasks"][0]["due"] is None
+        assert admin.post(due_url[:-3] + "cancel", headers=HEADERS).status_code == 200
+        assert admin.put(due_url, headers=HEADERS, json={"due": "2999-01-02"}).status_code == 404
         assert other.get(report).status_code == 404
         assert other.get(report + "/photo").status_code == 404
         assert admin.get(report + "/photo").headers["content-type"] == "image/jpeg"

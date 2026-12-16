@@ -11,6 +11,99 @@ export default function mountPage() {
   const workload = item => t("{audits} audit · {units} dona", {audits: count(item.audits), units: count(item.units)});
   let manager = false, snapshot, stores, onSave;
 
+  // Sana va vaqt: hammasi Toshkent vaqti (UTC+5) bo'yicha. Topshiriq muddati — "YYYY-MM-DD"
+  // yoki soati bilan "YYYY-MM-DDTHH:MM" ko'rinishidagi matn.
+  const MONTHS = [t("yanvar"), t("fevral"), t("mart"), t("aprel"), t("may"), t("iyun"), t("iyul"), t("avgust"), t("sentabr"), t("oktabr"), t("noyabr"), t("dekabr")];
+  const MONTH_TITLES = [t("Yanvar"), t("Fevral"), t("Mart"), t("Aprel"), t("May"), t("Iyun"), t("Iyul"), t("Avgust"), t("Sentabr"), t("Oktabr"), t("Noyabr"), t("Dekabr")];
+  const WEEKDAYS = [t("Yakshanba"), t("Dushanba"), t("Seshanba"), t("Chorshanba"), t("Payshanba"), t("Juma"), t("Shanba")];
+  const WEEK_SHORT = [t("Du"), t("Se"), t("Ch"), t("Pa"), t("Ju"), t("Sh"), t("Ya")];
+  const clock = () => new Date(Date.now() + 5 * 3600 * 1000).toISOString();
+  const todayStr = () => clock().slice(0, 10), nowStr = () => clock().slice(0, 16);
+  const stampDay = seconds => new Date((seconds + 5 * 3600) * 1000).toISOString().slice(0, 10);
+  const utc = day => new Date(day + "T00:00:00Z");
+  const addDays = (day, n) => new Date(utc(day).getTime() + n * 86400000).toISOString().slice(0, 10);
+  const daysBetween = (a, b) => Math.round((utc(a) - utc(b)) / 86400000);
+  const weekStart = day => addDays(day, -((utc(day).getUTCDay() + 6) % 7));
+  const shiftMonth = (month, step) => new Date(Date.UTC(+month.slice(0, 4), +month.slice(5, 7) - 1 + step, 1)).toISOString().slice(0, 7);
+  const dayText = day => t("{day}-{month}", {day: +day.slice(8, 10), month: MONTHS[+day.slice(5, 7) - 1]})
+    + (day.slice(0, 4) === todayStr().slice(0, 4) ? "" : " " + day.slice(0, 4));
+  const longDay = day => t("{weekday}, {day}-{month}", {weekday: WEEKDAYS[utc(day).getUTCDay()], day: +day.slice(8, 10), month: MONTHS[+day.slice(5, 7) - 1]})
+    + (day.slice(0, 4) === todayStr().slice(0, 4) ? "" : " " + day.slice(0, 4));
+  const nearDay = (day, gap) => gap === 0 ? t("Bugun") : gap === 1 ? t("Ertaga") : gap === -1 ? t("Kecha") : dayText(day);
+  const isLate = task => task.status === "pending" && !!task.due && task.due < (task.due.length > 10 ? nowStr() : todayStr());
+  const whenText = seconds => nearDay(stampDay(seconds), daysBetween(stampDay(seconds), todayStr())) + ", " + rastaDate(seconds).slice(12);
+  function dueInfo(due, pending = true) {
+    const [day, time = ""] = due.split("T");
+    const gap = daysBetween(day, todayStr());
+    const late = pending && due < (time ? nowStr() : todayStr());
+    let text = nearDay(day, gap) + (time ? ", " + time : "");
+    if (late) text += " · " + (gap < -1 ? t("{n} kun kechikdi", {n: -gap}) : t("kechikdi"));
+    else if (pending && gap > 1 && gap <= 14) text += " · " + t("{n} kun qoldi", {n: gap});
+    return {text, tone: !pending ? "" : late ? "late" : gap === 0 ? "today" : gap === 1 ? "soon" : ""};
+  }
+  // Muddat yorlig'i; admin uchun bosiladigan tugma — bosilsa sana tanlagich ochiladi.
+  function dueChip(task, editable = false) {
+    const pending = task.status === "pending";
+    if (!task.due) return editable && pending
+      ? `<button type="button" class="kb-due add" data-due="${task.id}">${icon("calendar")}${t("Muddat qo‘yish")}</button>` : "";
+    const info = dueInfo(task.due, pending);
+    const inner = icon(info.tone === "late" ? "alert" : "clock") + esc(info.text);
+    return editable && pending
+      ? `<button type="button" class="kb-due ${info.tone}" data-due="${task.id}" title="${t("Muddatni o‘zgartirish")}">${inner}</button>`
+      : `<span class="kb-due ${info.tone}">${inner}</span>`;
+  }
+  const duePicker = (value, label = t("Muddat")) => `<div class="dp" data-value="${esc(value || "")}">
+    <b class="dp-label">${label}</b><input type="hidden" name="due"><p class="dp-summary" aria-live="polite"></p>
+    <div class="chip-row dp-quick"></div>
+    <div class="dp-cal"><div class="dp-nav"><button type="button" class="iconbtn" data-step="-1" aria-label="${t("Oldingi oy")}">${icon("arrow-left")}</button>
+      <strong></strong><button type="button" class="iconbtn" data-step="1" aria-label="${t("Keyingi oy")}">${icon("arrow-right")}</button></div>
+      <div class="dp-grid"></div></div>
+    <div class="dp-time"><b class="dp-label">${t("Vaqt")}</b><div class="chip-row dp-times"></div>
+      <input type="time" class="input" aria-label="${t("Boshqa vaqt")}"></div></div>`;
+  function wirePicker() {
+    const root = form.querySelector(".dp");
+    if (!root) return;
+    const q = selector => root.querySelector(selector);
+    const today = todayStr(), timeInput = q("input[type=time]");
+    let [day = "", time = ""] = root.dataset.value.split("T");
+    let month = (day || today).slice(0, 7);
+    q(".dp-quick").innerHTML = [[t("Bugun"), today], [t("Ertaga"), addDays(today, 1)], [t("Keyingi hafta"), addDays(weekStart(today), 7)], [t("Muddatsiz"), ""]]
+      .map(([label, value]) => `<button type="button" class="v2chip" data-pick="${value}">${label}</button>`).join("");
+    q(".dp-times").innerHTML = [["", t("Vaqtsiz")], ...["09:00", "12:00", "15:00", "18:00"].map(value => [value, value])]
+      .map(([value, label]) => `<button type="button" class="v2chip" data-time="${value}">${label}</button>`).join("");
+    function sync(focus = false) {
+      q("[name=due]").value = day ? day + (time ? "T" + time : "") : "";
+      const gap = day ? daysBetween(day, today) : 0;
+      q(".dp-summary").innerHTML = day ? `${icon("calendar")}${esc(longDay(day))}${time ? " · " + time : ""}<small>${
+        gap === 0 ? t("Bugun") : gap === 1 ? t("Ertaga") : gap > 1 ? t("{n} kun qoldi", {n: gap}) : t("{n} kun oldin", {n: -gap})}</small>`
+        : `${icon("calendar")}${t("Muddat qo‘yilmagan")}`;
+      root.querySelectorAll("[data-pick]").forEach(chip => chip.setAttribute("aria-pressed", String(chip.dataset.pick === day)));
+      root.querySelectorAll("[data-time]").forEach(chip => chip.setAttribute("aria-pressed", String(!!day && chip.dataset.time === time)));
+      timeInput.value = time;
+      q(".dp-nav strong").textContent = MONTH_TITLES[+month.slice(5, 7) - 1] + " " + month.slice(0, 4);
+      const start = weekStart(month + "-01");
+      const cells = 7 * Math.ceil(daysBetween(shiftMonth(month, 1) + "-01", start) / 7);
+      q(".dp-grid").innerHTML = WEEK_SHORT.map(name => `<em>${name}</em>`).join("") + Array.from({length: cells}, (_, index) => {
+        const cell = addDays(start, index);
+        return `<button type="button" class="dp-day${cell.slice(0, 7) !== month ? " out" : ""}${cell === today ? " today" : ""}${cell < today ? " past" : ""}"
+          data-day="${cell}" aria-pressed="${cell === day}" aria-label="${esc(longDay(cell))}">${+cell.slice(8, 10)}</button>`;
+      }).join("");
+      if (focus) q(`[data-day="${day}"]`)?.focus();
+    }
+    root.onclick = event => {
+      const data = event.target.closest("button")?.dataset;
+      if (!data) return;
+      if ("pick" in data) { day = data.pick; if (day) month = day.slice(0, 7); else time = ""; }
+      else if ("day" in data) { day = data.day; month = day.slice(0, 7); }
+      else if ("time" in data) { time = data.time; if (time && !day) day = today; }
+      else if ("step" in data) month = shiftMonth(month, +data.step);
+      else return;
+      sync("day" in data);
+    };
+    timeInput.onchange = () => { time = timeInput.value; if (time && !day) day = today; sync(); };
+    sync();
+  }
+
   const fieldButton = (id, text, iconName, primary = false) => `<button class="btn${primary ? " primary" : ""}"
     type="button" id="${id}">${icon(iconName)}${text}</button>`;
   const link = (path, text, iconName, primary = false) => `<a class="btn${primary ? " primary" : ""}" href="${path}">${icon(iconName)}${text}</a>`;
@@ -72,7 +165,7 @@ export default function mountPage() {
     return `<div class="field-list">${tasks.map(task => `<article class="field-row task-row">
       <span class="metric-icon">${icon(task.kind === "delivery" ? "box" : "report")}</span>
       <span class="field-row-text"><strong>${esc(task.title)}</strong><small>${esc(task.store)}${manager ? " · " + esc(task.agent) : ""}</small>
-        <small>${labels[task.kind]}${task.due ? " · " + esc(task.due.split("-").reverse().join(".")) : ""}</small></span>
+        <small>${labels[task.kind]}</small>${task.status === "pending" ? dueChip(task) : ""}</span>
       ${status(statuses[task.status], task.status === "pending" ? "submitted" : task.status === "done" ? "approved" : "returned")}
       ${task.status === "pending" && manager ? `<button class="btn" type="button" data-cancel="${task.id}">${t("Bekor qilish")}</button>` : ""}
       ${task.status === "pending" && visit?.store_id === task.store_id && !visit.finished
@@ -85,6 +178,12 @@ export default function mountPage() {
       open(t("Topshiriqni bekor qilish"), `<p>${t("Bu topshiriq agentning ochiq ishlari ro‘yxatidan olinadi.")}</p>`,
         () => rastaJson(`/api/field/tasks/${button.dataset.cancel}/cancel`, "POST"), t("Bekor qilish"));
     });
+    body.querySelectorAll("[data-due]").forEach(button => button.onclick = () => {
+      const task = snapshot.tasks.find(item => item.id === Number(button.dataset.due));
+      open(t("Muddatni o‘zgartirish"), `<p class="dp-task"><strong>${esc(task.title)}</strong><small>${esc(task.store)} · ${esc(task.agent)}</small></p>`
+        + duePicker(task.due), values => rastaJson(`/api/field/tasks/${task.id}/due`, "PUT", {due: values.get("due") || null}));
+      wirePicker();
+    });
     body.querySelectorAll("[data-complete]").forEach(button => button.onclick = () => {
       open(t("Topshiriqni yakunlash"), note(t("Izoh (ixtiyoriy)")), values =>
         rastaJson(`/api/field/tasks/${button.dataset.complete}/complete`, "POST", {
@@ -96,17 +195,11 @@ export default function mountPage() {
   function agentHome() {
     const current = snapshot.visits.find(visit => !visit.finished);
     const pending = snapshot.tasks.filter(task => task.status === "pending" && stores.some(store => store.id === task.store_id));
-    const tashkent = seconds => new Date((seconds + 5 * 3600) * 1000).toISOString().slice(0, 10);
-    const today = tashkent(Date.now() / 1000);
+    const tashkent = stampDay, today = todayStr();
     const visited = new Set(snapshot.visits.filter(visit => tashkent(visit.started) === today).map(visit => visit.store_id));
     const done = snapshot.visits.filter(visit => visit.finished && tashkent(visit.started) === today).length;
     const left = stores.filter(store => !visited.has(store.id));
-    const now = new Date(Date.now() + 5 * 3600 * 1000);                    // Toshkent vaqti
-    const day = t("{weekday}, {day}-{month}", {
-      weekday: [t("Yakshanba"), t("Dushanba"), t("Seshanba"), t("Chorshanba"), t("Payshanba"), t("Juma"), t("Shanba")][now.getUTCDay()],
-      day: now.getUTCDate(),
-      month: [t("yanvar"), t("fevral"), t("mart"), t("aprel"), t("may"), t("iyun"), t("iyul"), t("avgust"), t("sentabr"), t("oktabr"), t("noyabr"), t("dekabr")][now.getUTCMonth()],
-    });
+    const day = longDay(today);
     heading(t("Bugun"), day);
     const progress = stores.length ? Math.round(100 * visited.size / stores.length) : 0;
     body.innerHTML = `<div class="field-home agent-today">
@@ -144,7 +237,7 @@ export default function mountPage() {
       rastaJson(`/api/field/agents/${agent.id}/stores`, "PUT", {store_ids: values.getAll("stores").map(Number)}));
   }
 
-  function createTask() {
+  function createTask(due = "") {
     const active = snapshot.agents.filter(agent => agent.active && agent.stores > 0);
     if (!active.length) { error(t("Avval faol agentga do‘kon biriktiring.")); return; }
     open(t("Topshiriq berish"), `
@@ -152,9 +245,10 @@ export default function mountPage() {
       <label class="field"><span>${t("Do‘kon")}</span><select name="store_id" class="input" required><option value="">${t("Avval agentni tanlang")}</option></select></label>
       <label class="field"><span>${t("Topshiriq")}</span><input name="title" class="input" required maxlength="160"></label>
       <label class="field"><span>${t("Ish turi")}</span><select name="kind" class="input">${Object.entries(labels).map(([value,label]) => `<option value="${value}">${label}</option>`).join("")}</select></label>
-      <label class="field"><span>${t("Muddat (ixtiyoriy)")}</span><input type="date" name="due" class="input"></label>`, values =>
+      ${duePicker(due, t("Muddat (ixtiyoriy)"))}`, values =>
       rastaJson("/api/field/tasks", "POST", {agent_id: Number(values.get("agent_id")), store_id: Number(values.get("store_id")),
         title: values.get("title"), kind: values.get("kind"), due: values.get("due") || null}));
+    wirePicker();
     const agent = form.elements.agent_id, store = form.elements.store_id;
     agent.onchange = async () => {
       const selected = agent.value;
@@ -167,57 +261,189 @@ export default function mountPage() {
     };
   }
 
+  // Admin doskasi holati: sahifa qayta yuklanganda (saqlashdan keyin) ko'rinish va filtrlar joyida qoladi.
+  const ui = {view: "", col: "plan", agent: "", kind: "", when: "all", from: "", to: "", month: "", day: "", closed: false, visitsOpen: false};
+  try { ui.view = localStorage.getItem("rasta-field-view") || ""; } catch { /* brauzer xotirasi yopiq */ }
+  if (!["board", "list", "calendar"].includes(ui.view)) ui.view = matchMedia("(max-width: 700px)").matches ? "list" : "board";
+
   function adminHome() {
     heading(t("Tashriflar"), t("Savdo agentlari, tashriflar va topshiriqlar."),
       link("/members", t("Xodimlar"), "users") + fieldButton("new-task", t("Topshiriq berish"), "plus", true));
-    const today = new Date(Date.now() + 5 * 3600 * 1000).toISOString().slice(0, 10);       // Toshkent sanasi
-    const late = task => task.status === "pending" && task.due && task.due < today;
-    const date = day => day.split("-").reverse().slice(0, 2).join(".");
+    const today = todayStr(), week = weekStart(today);
+    ui.month ||= today.slice(0, 7);
+    ui.day ||= today;
     const kinds = {audit: ["blue", "camera"], delivery: ["amber", "box"], other: ["teal", "tag"]};
+    const kind = task => `<span class="kb-kind ${kinds[task.kind][0]}">${icon(kinds[task.kind][1])}${labels[task.kind]}</span>`;
+    const visitKind = `<span class="kb-kind violet">${icon("visit")}${t("Tashrif")}</span>`;
     const who = name => `<span class="kb-who"><b aria-hidden="true">${esc(name.slice(0, 1).toUpperCase())}</b>${esc(name)}</span>`;
-    const taskCard = task => `<article class="kb-card${late(task) ? " late" : ""}">
-      <span class="kb-kind ${kinds[task.kind][0]}">${icon(kinds[task.kind][1])}${labels[task.kind]}</span>
-      <strong>${esc(task.title)}</strong><small>${esc(task.store)}</small>
-      <footer>${who(task.agent)}${task.status !== "pending" ? status(statuses[task.status], task.status === "done" ? "approved" : "returned")
-        : task.due ? `<span class="kb-due${late(task) ? " late" : ""}">${icon("clock")}${date(task.due)}</span>` : ""}</footer>
-      ${task.status === "pending" ? `<button class="btn" type="button" data-cancel="${task.id}">${t("Bekor qilish")}</button>` : ""}</article>`;
-    const visitCard = visit => `<a class="kb-card" href="/field?id=${visit.id}">
-      <span class="kb-kind violet">${icon("visit")}${t("Tashrif")}</span><strong>${esc(visit.store)}</strong>
-      <small>${workload(visit)}</small>
-      <footer>${who(visit.agent)}<span class="kb-due">${icon("clock")}${esc(rastaDate(visit.started).slice(0, 5) + rastaDate(visit.started).slice(11))}</span></footer></a>`;
-    const pending = snapshot.tasks.filter(task => task.status === "pending"), closed = snapshot.tasks.filter(task => task.status !== "pending");
-    const ongoing = snapshot.visits.filter(visit => !visit.finished), finished = snapshot.visits.filter(visit => visit.finished);
-    const column = (title, tone, cards, hint, key) => `<section class="kb-column ${tone}" data-col="${key}"><h2>${title}<small>${count(cards.length)}</small></h2>
-      ${cards.length ? cards.join("") : `<p class="kb-empty">${hint}</p>`}</section>`;
+    const closedState = task => status(statuses[task.status], task.status === "done" ? "approved" : "returned");
+    const taskDay = task => task.due ? task.due.slice(0, 10) : task.completed ? stampDay(task.completed) : "";
     const stat = (tone, glyph, label, value) => `<div><span class="d2-tile ${tone}">${icon(glyph)}</span><span>${label}<strong>${count(value)}</strong></span></div>`;
+    const option = (value, label) => `<option value="${esc(value)}">${esc(label)}</option>`;
+
+    const allPending = snapshot.tasks.filter(task => task.status === "pending");
     body.innerHTML = `<div class="kb-stats">
-        ${stat("blue", "calendar", t("Rejalashtirilgan"), pending.length)}${stat("violet", "route", t("Jarayonda"), ongoing.length)}
-        ${stat("green", "check-circle", t("Bajarilgan topshiriqlar"), closed.filter(task => task.status === "done").length)}
-        ${stat("red", "clock", t("Muddati o‘tgan"), pending.filter(late).length)}
+        ${stat("blue", "calendar", t("Rejalashtirilgan"), allPending.length)}
+        ${stat("violet", "route", t("Jarayonda"), snapshot.visits.filter(visit => !visit.finished).length)}
+        ${stat("green", "check-circle", t("Bajarilgan topshiriqlar"), snapshot.tasks.filter(task => task.status === "done").length)}
+        ${stat("red", "clock", t("Muddati o‘tgan"), allPending.filter(isLate).length)}
         ${stat("amber", "box", t("Topshirilgan tovar"), snapshot.visits.reduce((sum, visit) => sum + (visit.units || 0), 0))}</div>
-      <div class="chip-row kb-tabs" role="group" aria-label="${t("Ustunni tanlash")}">${[["team", t("Jamoa"), snapshot.agents.length], ["plan", t("Reja"), pending.length],
-          ["open", t("Jarayonda"), ongoing.length], ["done", t("Bajarilgan"), closed.length], ["visits", t("Yakunlangan"), finished.length]].map(([key, label, total]) =>
-          `<button type="button" class="v2chip" data-show="${key}" aria-pressed="${key === "plan"}">${label}<small>${count(total)}</small></button>`).join("")}</div>
-      <div class="kb-board" data-show="plan">
-        <section class="kb-column team" data-col="team"><h2>${t("Jamoa")}<small>${count(snapshot.agents.length)}</small></h2>
-          ${snapshot.agents.length ? snapshot.agents.map(agent => `<article class="kb-card">
-            <footer>${who(agent.username)}${status(agent.active ? t("Faol") : t("To‘xtatilgan"), agent.active ? "approved" : "returned")}</footer>
-            <small>${t("{n} ta do‘kon biriktirilgan", {n: count(agent.stores)})}</small>
-            <button class="btn" type="button" data-assign="${agent.id}">${t("Do‘kon biriktirish")}</button></article>`).join("")
-            : `<p class="kb-empty">${t("Xodimlar sahifasida agent hisobini yarating.")}</p>`}</section>
-        ${column(t("Rejalashtirilgan"), "blue", pending.map(taskCard), t("Kutilayotgan topshiriq yo‘q."), "plan")}
-        ${column(t("Jarayonda"), "violet", ongoing.map(visitCard), t("Hozir ochiq tashrif yo‘q."), "open")}
-        ${column(t("Bajarilgan"), "amber", closed.map(taskCard), t("Yopilgan topshiriqlar shu yerda."), "done")}
-        ${column(t("Yakunlangan tashriflar"), "green", finished.map(visitCard), t("Yakunlangan tashriflar shu yerda."), "visits")}
-      </div>`;
-    body.querySelectorAll(".kb-tabs [data-show]").forEach(control => control.onclick = () => {
-      body.querySelector(".kb-board").dataset.show = control.dataset.show;
-      body.querySelectorAll(".kb-tabs [data-show]").forEach(item => item.setAttribute("aria-pressed", String(item === control)));
+      <div class="kb-toolbar">
+        <div class="kb-views" role="group" aria-label="${t("Ko‘rinish")}">${[["board", t("Doska"), "layers"], ["list", t("Ro‘yxat"), "menu"], ["calendar", t("Kalendar"), "calendar"]]
+          .map(([key, label, glyph]) => `<button type="button" data-view="${key}">${icon(glyph)}${label}</button>`).join("")}</div>
+        <div class="kb-filters">
+          <select class="input" data-filter="agent" aria-label="${t("Agent")}">${option("", t("Barcha agentlar"))}${snapshot.agents.map(agent => option(agent.username, agent.username)).join("")}</select>
+          <select class="input" data-filter="kind" aria-label="${t("Ish turi")}">${option("", t("Barcha turlar"))}${Object.entries(labels).map(([value, label]) => option(value, label)).join("")}${option("visit", t("Tashrif"))}</select>
+          <select class="input" data-filter="when" aria-label="${t("Sana")}">${[["all", t("Barcha sanalar")], ["late", t("Muddati o‘tgan")], ["today", t("Bugun")],
+            ["week", t("Shu hafta")], ["month", t("Shu oy")], ["none", t("Muddatsiz")], ["range", t("Sana oralig‘i…")]].map(([value, label]) => option(value, label)).join("")}</select>
+          <span class="kb-range" hidden><input type="date" class="input" data-filter="from" aria-label="${t("Boshlanish sanasi")}">–<input type="date" class="input" data-filter="to" aria-label="${t("Tugash sanasi")}"></span>
+          <button type="button" class="btn kb-reset" hidden>${icon("x")}${t("Tozalash")}</button>
+        </div>
+      </div>
+      <div id="kb-view"></div>`;
+    const view = $("kb-view"), filters = body.querySelectorAll("[data-filter]");
+    if (ui.agent && !snapshot.agents.some(agent => agent.username === ui.agent)) ui.agent = "";
+
+    function draw() {
+      const dated = ui.view !== "calendar";               // kalendarning o'zi sana bo'yicha — sana filtri unga qo'llanmaydi
+      const inWhen = day => !dated || ui.when === "all" ? true
+        : ui.when === "today" ? day === today
+        : ui.when === "week" ? day >= week && day <= addDays(week, 6)
+        : ui.when === "month" ? day.slice(0, 7) === today.slice(0, 7)
+        : ui.when === "range" ? !!day && (!ui.from || day >= ui.from) && (!ui.to || day <= ui.to) : false;
+      const tasks = snapshot.tasks.filter(task => (!ui.agent || task.agent === ui.agent) && (!ui.kind || task.kind === ui.kind)
+        && (!dated ? true : ui.when === "late" ? isLate(task) : ui.when === "none" ? !task.due : inWhen(taskDay(task))));
+      const visits = snapshot.visits.filter(visit => (!ui.agent || visit.agent === ui.agent) && (!ui.kind || ui.kind === "visit")
+        && inWhen(stampDay(visit.started)));
+      const pending = tasks.filter(task => task.status === "pending"), closed = tasks.filter(task => task.status !== "pending");
+      const ongoing = visits.filter(visit => !visit.finished), finished = visits.filter(visit => visit.finished);
+
+      filters.forEach(control => {
+        control.value = ui[control.dataset.filter];
+        if (control.dataset.filter === "when") control.disabled = !dated;
+      });
+      body.querySelector(".kb-range").hidden = !dated || ui.when !== "range";
+      body.querySelector(".kb-reset").hidden = !(ui.agent || ui.kind || ui.when !== "all");
+      body.querySelectorAll(".kb-views [data-view]").forEach(item => item.setAttribute("aria-pressed", String(item.dataset.view === ui.view)));
+
+      const taskRow = task => `<article class="kb-row${isLate(task) ? " late" : ""}">${kind(task)}
+        <div class="kb-row-main"><strong>${esc(task.title)}</strong><small>${esc(task.store)}</small></div>${who(task.agent)}
+        ${task.status === "pending" ? dueChip(task, true) + `<button class="iconbtn kb-row-x" type="button" data-cancel="${task.id}"
+          aria-label="${t("Bekor qilish")}" title="${t("Bekor qilish")}">${icon("x")}</button>` : closedState(task)}</article>`;
+      const visitRow = visit => `<a class="kb-row" href="/field?id=${visit.id}">${visitKind}
+        <div class="kb-row-main"><strong>${esc(visit.store)}</strong><small>${workload(visit)}</small></div>${who(visit.agent)}
+        <span class="kb-due${visit.finished ? "" : " soon"}">${icon("clock")}${esc(whenText(visit.started))}</span>${icon("chevron")}</a>`;
+
+      if (ui.view === "board") {
+        const taskCard = task => `<article class="kb-card${isLate(task) ? " late" : ""}">${kind(task)}
+          <strong>${esc(task.title)}</strong><small>${esc(task.store)}</small>
+          ${task.status === "pending" ? dueChip(task, true) : task.completed ? `<span class="kb-due">${icon("check")}${esc(whenText(task.completed))}</span>` : ""}
+          <footer>${who(task.agent)}${task.status === "pending"
+            ? `<button class="kb-cancel" type="button" data-cancel="${task.id}">${t("Bekor qilish")}</button>` : closedState(task)}</footer></article>`;
+        const visitCard = visit => `<a class="kb-card" href="/field?id=${visit.id}">${visitKind}<strong>${esc(visit.store)}</strong>
+          <small>${workload(visit)}</small><span class="kb-due${visit.finished ? "" : " soon"}">${icon("clock")}${esc(whenText(visit.started))}</span>
+          <footer>${who(visit.agent)}</footer></a>`;
+        const column = (title, tone, cards, hint, key) => `<section class="kb-column ${tone}" data-col="${key}"><h2>${title}<small>${count(cards.length)}</small></h2>
+          ${cards.length ? cards.join("") : `<p class="kb-empty">${hint}</p>`}</section>`;
+        view.innerHTML = `<div class="chip-row kb-tabs" role="group" aria-label="${t("Ustunni tanlash")}">${[["team", t("Jamoa"), snapshot.agents.length], ["plan", t("Reja"), pending.length],
+            ["open", t("Jarayonda"), ongoing.length], ["done", t("Bajarilgan"), closed.length], ["visits", t("Yakunlangan"), finished.length]].map(([key, label, total]) =>
+            `<button type="button" class="v2chip" data-show="${key}" aria-pressed="${key === ui.col}">${label}<small>${count(total)}</small></button>`).join("")}</div>
+          <div class="kb-board" data-show="${ui.col}">
+            <section class="kb-column team" data-col="team"><h2>${t("Jamoa")}<small>${count(snapshot.agents.length)}</small></h2>
+              ${snapshot.agents.length ? snapshot.agents.map(agent => `<article class="kb-card">
+                <footer>${who(agent.username)}${status(agent.active ? t("Faol") : t("To‘xtatilgan"), agent.active ? "approved" : "returned")}</footer>
+                <small>${t("{n} ta do‘kon biriktirilgan", {n: count(agent.stores)})}</small>
+                <button class="btn" type="button" data-assign="${agent.id}">${t("Do‘kon biriktirish")}</button></article>`).join("")
+                : `<p class="kb-empty">${t("Xodimlar sahifasida agent hisobini yarating.")}</p>`}</section>
+            ${column(t("Rejalashtirilgan"), "blue", pending.map(taskCard), t("Kutilayotgan topshiriq yo‘q."), "plan")}
+            ${column(t("Jarayonda"), "violet", ongoing.map(visitCard), t("Hozir ochiq tashrif yo‘q."), "open")}
+            ${column(t("Bajarilgan"), "amber", closed.map(taskCard), t("Yopilgan topshiriqlar shu yerda."), "done")}
+            ${column(t("Yakunlangan tashriflar"), "green", finished.map(visitCard), t("Yakunlangan tashriflar shu yerda."), "visits")}
+          </div>`;
+        view.querySelectorAll(".kb-tabs [data-show]").forEach(control => control.onclick = () => {
+          ui.col = view.querySelector(".kb-board").dataset.show = control.dataset.show;
+          view.querySelectorAll(".kb-tabs [data-show]").forEach(item => item.setAttribute("aria-pressed", String(item === control)));
+        });
+        view.querySelectorAll("[data-assign]").forEach(button => button.onclick = () =>
+          assign(snapshot.agents.find(agent => agent.id === Number(button.dataset.assign))).catch(e => error(e.message)));
+      } else if (ui.view === "list") {
+        const bucket = task => {
+          if (!task.due) return "none";
+          if (isLate(task)) return "late";
+          const gap = daysBetween(task.due.slice(0, 10), today);
+          return gap <= 0 ? "today" : gap === 1 ? "tomorrow" : gap <= 7 ? "week" : "later";
+        };
+        const group = (title, tone, rows, hint = "") => rows.length ? `<section class="kb-group ${tone}"><h2><i class="kb-dot"></i>${title}<small>${count(rows.length)}</small>
+          ${hint ? `<em>${esc(hint)}</em>` : ""}</h2>${rows.join("")}</section>` : "";
+        const groups = [["late", t("Muddati o‘tgan"), "red", ""], ["today", t("Bugun"), "amber", longDay(today)], ["tomorrow", t("Ertaga"), "blue", longDay(addDays(today, 1))],
+          ["week", t("Keyingi 7 kun"), "violet", dayText(addDays(today, 2)) + " – " + dayText(addDays(today, 7))], ["later", t("Keyinroq"), "green", ""], ["none", t("Muddatsiz"), "gray", ""]];
+        view.innerHTML = `<div class="kb-list">${group(t("Jarayondagi tashriflar"), "violet", ongoing.map(visitRow))}
+          ${groups.map(([key, title, tone, hint]) => group(title, tone, pending.filter(task => bucket(task) === key).map(taskRow), hint)).join("")}
+          ${pending.length || ongoing.length ? "" : `<p class="kb-empty kb-group">${t("Bu filtr bo‘yicha ochiq topshiriq yo‘q.")}</p>`}
+          ${closed.length ? `<details class="kb-group gray"${ui.closed ? " open" : ""}><summary><i class="kb-dot"></i>${t("Yopilgan topshiriqlar")}<small>${count(closed.length)}</small></summary>
+            ${closed.map(taskRow).join("")}</details>` : ""}
+          ${finished.length ? `<details class="kb-group green"${ui.visitsOpen ? " open" : ""} data-keep="visitsOpen"><summary><i class="kb-dot"></i>${t("Yakunlangan tashriflar")}<small>${count(finished.length)}</small></summary>
+            ${finished.map(visitRow).join("")}</details>` : ""}</div>`;
+        view.querySelectorAll("details").forEach(details => details.ontoggle = () => { ui[details.dataset.keep || "closed"] = details.open; });
+      } else {
+        const byDay = {};
+        const cell = day => byDay[day] ||= {tasks: [], visits: []};
+        tasks.forEach(task => { if (task.status !== "cancelled" && taskDay(task)) cell(taskDay(task)).tasks.push(task); });
+        visits.forEach(visit => cell(stampDay(visit.started)).visits.push(visit));
+        const start = weekStart(ui.month + "-01");
+        const weeks = Math.ceil((daysBetween(shiftMonth(ui.month, 1) + "-01", start)) / 7);
+        const undated = pending.filter(task => !task.due).length;
+        const chosen = byDay[ui.day] || {tasks: [], visits: []};
+        const gap = daysBetween(ui.day, today);
+        view.innerHTML = `<div class="kb-cal"><section class="kb-cal-main">
+            <header class="kb-cal-head"><h2>${MONTH_TITLES[+ui.month.slice(5, 7) - 1]} ${ui.month.slice(0, 4)}</h2>
+              <button type="button" class="btn" data-month="0">${t("Bugun")}</button>
+              <button type="button" class="iconbtn" data-month="-1" aria-label="${t("Oldingi oy")}">${icon("arrow-left")}</button>
+              <button type="button" class="iconbtn" data-month="1" aria-label="${t("Keyingi oy")}">${icon("arrow-right")}</button></header>
+            <div class="kb-cal-grid">${WEEK_SHORT.map(name => `<em>${name}</em>`).join("")}${Array.from({length: weeks * 7}, (_, index) => {
+              const day = addDays(start, index), items = byDay[day] || {tasks: [], visits: []};
+              const shown = items.tasks.slice(0, items.visits.length ? 2 : 3), more = items.tasks.length - shown.length;
+              return `<button type="button" class="kb-day${day.slice(0, 7) !== ui.month ? " out" : ""}${day === today ? " today" : ""}" data-day="${day}" aria-pressed="${day === ui.day}"
+                aria-label="${esc(longDay(day))} · ${t("{n} ta topshiriq", {n: items.tasks.length})}"><b>${+day.slice(8, 10)}</b>
+                ${shown.map(task => `<span class="kb-pill ${kinds[task.kind][0]}${isLate(task) ? " late" : ""}${task.status === "done" ? " done" : ""}">${
+                  task.due?.length > 10 ? task.due.slice(11) + " " : ""}${esc(task.title)}</span>`).join("")}
+                ${more > 0 ? `<span class="kb-more">${t("yana {n} ta", {n: more})}</span>` : ""}
+                ${items.visits.length ? `<span class="kb-pill violet">${t("{n} ta tashrif", {n: items.visits.length})}</span>` : ""}
+                <span class="kb-dots">${items.tasks.slice(0, 4).map(task => `<i class="${isLate(task) ? "late" : kinds[task.kind][0]}"></i>`).join("")}${items.visits.length ? `<i class="violet"></i>` : ""}</span></button>`;
+            }).join("")}</div>
+            ${undated ? `<button type="button" class="kb-undated" id="kb-undated">${icon("info")}${t("Muddatsiz topshiriqlar: {n} ta", {n: undated})}</button>` : ""}</section>
+          <section class="kb-day-panel"><header><div><h2>${esc(longDay(ui.day))}</h2>
+              <small>${gap === 0 ? t("Bugun") : gap === 1 ? t("Ertaga") : gap === -1 ? t("Kecha") : gap > 0 ? t("{n} kun qoldi", {n: gap}) : t("{n} kun oldin", {n: -gap})}</small></div>
+              <button type="button" class="btn" id="kb-day-new">${icon("plus")}${t("Topshiriq")}</button></header>
+            ${chosen.tasks.length || chosen.visits.length ? chosen.tasks.map(taskRow).join("") + chosen.visits.map(visitRow).join("")
+              : `<p class="kb-empty">${t("Bu kunga topshiriq yoki tashrif yo‘q.")}</p>`}</section></div>`;
+        view.querySelectorAll("[data-month]").forEach(button => button.onclick = () => {
+          const step = +button.dataset.month;
+          ui.month = step ? shiftMonth(ui.month, step) : today.slice(0, 7);
+          if (!step) ui.day = today;
+          draw();
+        });
+        view.querySelectorAll(".kb-day").forEach(button => button.onclick = () => {
+          ui.day = button.dataset.day;
+          ui.month = ui.day.slice(0, 7);
+          draw();
+          view.querySelector(`.kb-day[data-day="${ui.day}"]`)?.focus();
+        });
+        $("kb-day-new").onclick = () => createTask(ui.day);
+        if ($("kb-undated")) $("kb-undated").onclick = () => { ui.view = "list"; ui.when = "none"; draw(); };
+      }
+      wireTasks();
+    }
+
+    filters.forEach(control => control.onchange = () => { ui[control.dataset.filter] = control.value; draw(); });
+    body.querySelector(".kb-reset").onclick = () => { Object.assign(ui, {agent: "", kind: "", when: "all", from: "", to: ""}); draw(); };
+    body.querySelectorAll(".kb-views [data-view]").forEach(control => control.onclick = () => {
+      ui.view = control.dataset.view;
+      try { localStorage.setItem("rasta-field-view", ui.view); } catch { /* brauzer xotirasi yopiq */ }
+      draw();
     });
-    $("new-task").onclick = createTask;
-    body.querySelectorAll("[data-assign]").forEach(button => button.onclick = () =>
-      assign(snapshot.agents.find(agent => agent.id === Number(button.dataset.assign))).catch(e => error(e.message)));
-    wireTasks();
+    $("new-task").onclick = () => createTask();
+    draw();
   }
 
   async function addDelivery(visit) {

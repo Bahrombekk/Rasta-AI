@@ -1,9 +1,10 @@
-from datetime import date
-from typing import Literal
+from datetime import datetime
+import re
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field
 
 from .workspace_api import Period, require, validate
 
@@ -26,12 +27,29 @@ class Delivery(BaseModel):
     quantity: int = Field(gt=0, le=1_000_000)
 
 
+def _due(value):
+    """Muddat: sana (YYYY-MM-DD) yoki Toshkent vaqti bilan sana va soat (YYYY-MM-DDTHH:MM)."""
+    if not value:
+        return None
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?", value):
+        raise ValueError("Muddat noto‘g‘ri.")
+    datetime.fromisoformat(value)
+    return value
+
+
+Due = Annotated[str | None, AfterValidator(_due)]
+
+
 class Task(BaseModel):
     store_id: int = Field(gt=0)
     agent_id: int = Field(gt=0)
     title: str = Field(min_length=1, max_length=160)
     kind: Literal["audit", "delivery", "other"]
-    due: date | None = None
+    due: Due = None
+
+
+class TaskDue(BaseModel):
+    due: Due = None
 
 
 class CompleteTask(Note):
@@ -116,7 +134,14 @@ def router(field, get_pipe, catalog_lock):
     def create_task(request: Request, body: Task):
         user = require(request, "org_admin")
         return {"id": validate(field.create_task, user["org_id"], body.agent_id, body.store_id, body.title,
-                               body.kind, body.due.isoformat() if body.due else None)}
+                               body.kind, body.due)}
+
+    @api.put("/tasks/{task_id}/due")
+    def reschedule(request: Request, task_id: int, body: TaskDue):
+        user = require(request, "org_admin")
+        if not field.set_due(user["org_id"], task_id, body.due):
+            raise HTTPException(404, "Ochiq topshiriq topilmadi.")
+        return {"ok": True}
 
     @api.post("/tasks/{task_id}/complete")
     def finish_task(request: Request, task_id: int, body: CompleteTask):
