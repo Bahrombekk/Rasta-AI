@@ -831,7 +831,7 @@ export default function mountPage() {
     const aiField = `<label class="check-field field"><input type="checkbox" name="ai_assist"><span>${t("AI yordamchi")}</span></label>
       <p class="field-help">${esc(t("Yoqilsa, korxona admini noaniq mahsulotni AI’dan so‘ray oladi: tanlangan qutilar rasmi AI provayderiga yuboriladi."))}</p>`;
     const agentField = `<label class="check-field field"><input type="checkbox" name="agent_catalog"><span>${t("Agentlar katalogga qo‘shadi")}</span></label>
-      <p class="field-help">${esc(t("Yoqilsa, agentlar javon rasmidagi mahsulotni tanlab katalogga qo‘sha oladi. Tahrirlash va o‘chirish adminda qoladi. Katalog yig‘ib bo‘lingach o‘chirib qo‘ying."))}</p>`;
+      <p class="field-help">${esc(t("Yoqilsa, agentlar korxona katalogini ko‘radi va javon rasmidagi mahsulotni tanlab katalogga qo‘sha oladi. Tahrirlash va o‘chirish adminda qoladi. Katalog yig‘ib bo‘lingach o‘chirib qo‘ying."))}</p>`;
     $("edit-org").onclick = () => openEditor(t("Korxona sozlamalari"), nameField(t("Korxona nomi")) + activeField + aiField + agentField, async values => {
       await rastaJson(`/api/organizations/${org.id}`, "PATCH", {name:values.name, active: Boolean(values.active), ai_assist: Boolean(values.ai_assist),
         agent_catalog: Boolean(values.agent_catalog)});

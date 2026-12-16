@@ -38,7 +38,11 @@ const groups = [
 ];
 
 export function menuFor(session) {
-  if (session.workspaces) return workspaceMenus[session.user?.role] || [];
+  if (session.workspaces) {
+    const menu = workspaceMenus[session.user?.role] || [];
+    // agent: korxonaga "agentlar katalogga qo‘shadi" yoqilgan bo‘lsa katalogni ko‘radi (faqat o‘qish)
+    return session.user?.role === "operator" && session.user.agent_catalog ? [...menu, "catalog"] : menu;
+  }
   return session.user?.role === "super_admin" ? ["analysis", "catalog", "team"] : ["analysis", "catalog"];
 }
 
