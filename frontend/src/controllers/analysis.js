@@ -9,14 +9,17 @@ export default function mountPage() {
   let drawFrame = 0;
   let file = null, img = null, pts = [], drawing = false, closed = false;
   let R = null, showBoxes = true, hl = null, hlGroup = null, hlFlavour = null, analysis = null, pendingImage = null;
-  let canTeach = false;
+  let canTeach = false, catalogAdmin = false;
   let aiReady = false;              // korxonaga AI yordamchi yoqilgan (super admin)
   let aiEstimate = null;            // orqa qator: AI taxmini (joriy tahlil uchun)
   let activeVisit = null;
   let agent = false;
   const sendForm = $("sendForm");
   rastaSession.then(async session => {
-    canTeach = !session.workspaces || session.user?.role === "org_admin";
+    // agent: korxonaga "agentlar katalogga qo‘shadi" yoqilgan bo‘lsa (super admin, vaqtincha katalog yig‘ish uchun)
+    canTeach = !session.workspaces || session.user?.role === "org_admin"
+      || session.user?.role === "operator" && Boolean(session.user.agent_catalog);
+    catalogAdmin = !session.workspaces || session.user?.role === "org_admin";
     if (session.workspaces && ["org_admin", "operator"].includes(session.user?.role)) {
       rastaJson("/api/ai/status").then(state => { aiReady = state.enabled; teachUi(); if (R) backrowUi(); }).catch(() => {});
     }
@@ -586,7 +589,7 @@ export default function mountPage() {
       ${countRow(t("Boshqa ta’m"), brand.other_flavor_facings)}
       ${countRow(t("Ta’mi yoki hajmi noaniq"), Math.max(0, brand.unresolved_facings - (brand.other_flavor_facings || 0)))}
       `).join("") + otherProducts.map(productRow).join("") + countRow(t("Boshqa ta’m · brend noaniq"), otherFlavorCount)
-      : `<div class="empty">${t("Katalogdagi mahsulotlar topilmadi.")}${canTeach ? `<br><a href="/admin">${t("Mahsulot qo‘shish →")}</a>` : ""}</div>`;
+      : `<div class="empty">${t("Katalogdagi mahsulotlar topilmadi.")}${catalogAdmin ? `<br><a href="/admin">${t("Mahsulot qo‘shish →")}</a>` : ""}</div>`;
 
     document.querySelectorAll("[data-sku]").forEach(el => {
       if (!el.dataset.sku) return;

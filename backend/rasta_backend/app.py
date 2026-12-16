@@ -673,6 +673,11 @@ def create_app(cfg: Optional[Config] = None, public: bool = False, *,
                               or path in {"/api/teach", "/api/reindex", "/api/catalog/import", "/api/ai/suggest"})
             analysis_action = path == "/api/analyze" or path.startswith(("/api/analyze/", "/media/"))
             selected = request.query_params.get("organization")
+            # Korxonaga yoqilgan bo'lsa agent javon rasmidan katalogga qo'sha oladi: mavjud mahsulotlar
+            # ro'yxatini ko'radi va /api/teach'ni chaqiradi. Tahrirlash, o'chirish, import — admin ishi.
+            agent_catalog = (user.get("role") == "operator" and bool(user.get("agent_catalog"))
+                             and (path == "/api/products" and request.method in {"GET", "HEAD"}
+                                  or path in {"/api/teach", "/api/ai/suggest"} and request.method == "POST"))
             platform_read = catalog_read and request.method in {"GET", "HEAD"} and user.get("role") == "super_admin"
             if platform_read:
                 if not selected or not re.fullmatch(r"[0-9]{1,18}", selected):
@@ -682,7 +687,7 @@ def create_app(cfg: Optional[Config] = None, public: bool = False, *,
                     return JSONResponse({"detail": "Korxona topilmadi."}, status_code=404)
             elif catalog_read and selected is not None:
                 return JSONResponse({"detail": "Ushbu korxona katalogiga ruxsat yo‘q."}, status_code=403)
-            elif (catalog_action and user.get("role") != "org_admin"
+            elif (catalog_action and user.get("role") != "org_admin" and not agent_catalog
                     or analysis_action and user.get("role") not in {"org_admin", "operator"}):
                 return JSONResponse({"detail": "Ushbu amal uchun ruxsat yetarli emas."}, status_code=403)
         scope = organization_scope.set(org_id)

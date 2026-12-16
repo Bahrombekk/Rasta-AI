@@ -49,6 +49,7 @@ class OrganizationUpdate(BaseModel):
     name: str = Field(max_length=100)
     active: bool
     ai_assist: bool | None = None
+    agent_catalog: bool | None = None
 
 
 class AiSettings(BaseModel):
@@ -203,6 +204,8 @@ def router(workspaces):
             raise HTTPException(404, "Korxona topilmadi.")
         if body.ai_assist is not None:
             workspaces.ai.set_enabled(org_id, body.ai_assist)
+        if body.agent_catalog is not None:
+            workspaces.set_agent_catalog(org_id, body.agent_catalog, actor["id"])
         return {"ok": True}
 
     @api.get("/platform/ai")

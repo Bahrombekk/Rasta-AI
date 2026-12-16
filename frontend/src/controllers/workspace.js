@@ -406,6 +406,8 @@ export default function mountPage() {
       organization_activated: t("Korxona faollashtirildi"),
       organization_suspended: t("Korxona to‘xtatildi"),
       organization_renamed: t("Korxona nomi yangilandi"),
+      agent_catalog_on: t("Agentlarga katalogga qo‘shish ruxsati berildi"),
+      agent_catalog_off: t("Agentlarning katalogga qo‘shish ruxsati olib tashlandi"),
       admin_created: t("Admin yaratildi"),
       admin_activated: t("Admin faollashtirildi"),
       admin_suspended: t("Admin to‘xtatildi"),
@@ -789,7 +791,7 @@ export default function mountPage() {
           `<button type="button" class="v2chip" data-org-list="${key}" aria-pressed="${!i}">${label}<small>${count(total)}</small></button>`).join("")}</div>
         ${table([t("Korxona"),t("Holat"),t("Hisoblar"),t("Do‘konlar"),t("Auditlar"),""], rows.map(row => `<tr data-org-row="${row.active ? "active" : "off"}" data-name="${esc(row.name.toLowerCase())}">
           <td><div class="member-cell"><b aria-hidden="true">${esc(row.name.slice(0, 1).toUpperCase())}</b><strong>${esc(row.name)}</strong></div></td>
-          <td>${tag(row.active ? t("Faol") : t("To‘xtatilgan"),row.active ? "approved" : "returned")}${row.ai_assist ? " " + tag(t("AI yoqilgan"), "submitted") : ""}</td>
+          <td>${tag(row.active ? t("Faol") : t("To‘xtatilgan"),row.active ? "approved" : "returned")}${row.ai_assist ? " " + tag(t("AI yoqilgan"), "submitted") : ""}${row.agent_catalog ? " " + tag(t("Agentlar katalogga qo‘shadi"), "submitted") : ""}</td>
           <td>${count(row.members)}</td><td>${count(row.stores)}</td><td>${count(row.reports)}</td>
           <td><div class="page-actions">${link(`/admin?organization=${row.id}`,t("Katalog"))}
             ${link(`/organizations?id=${row.id}`,t("Boshqarish"))}</div></td></tr>`).join(""))}
@@ -828,8 +830,11 @@ export default function mountPage() {
     bindPeriod(days, next => organizationDetails(org, next));
     const aiField = `<label class="check-field field"><input type="checkbox" name="ai_assist"><span>${t("AI yordamchi")}</span></label>
       <p class="field-help">${esc(t("Yoqilsa, korxona admini noaniq mahsulotni AI’dan so‘ray oladi: tanlangan qutilar rasmi AI provayderiga yuboriladi."))}</p>`;
-    $("edit-org").onclick = () => openEditor(t("Korxona sozlamalari"), nameField(t("Korxona nomi")) + activeField + aiField, async values => {
-      await rastaJson(`/api/organizations/${org.id}`, "PATCH", {name:values.name, active: Boolean(values.active), ai_assist: Boolean(values.ai_assist)});
+    const agentField = `<label class="check-field field"><input type="checkbox" name="agent_catalog"><span>${t("Agentlar katalogga qo‘shadi")}</span></label>
+      <p class="field-help">${esc(t("Yoqilsa, agentlar javon rasmidagi mahsulotni tanlab katalogga qo‘sha oladi. Tahrirlash va o‘chirish adminda qoladi. Katalog yig‘ib bo‘lingach o‘chirib qo‘ying."))}</p>`;
+    $("edit-org").onclick = () => openEditor(t("Korxona sozlamalari"), nameField(t("Korxona nomi")) + activeField + aiField + agentField, async values => {
+      await rastaJson(`/api/organizations/${org.id}`, "PATCH", {name:values.name, active: Boolean(values.active), ai_assist: Boolean(values.ai_assist),
+        agent_catalog: Boolean(values.agent_catalog)});
       await render(organizations);
     }, org);
     const stats = await rastaJson(`/api/organizations/${org.id}/overview?days=${days}`);
