@@ -73,6 +73,7 @@ class Workspaces:
         database.migrate("006_site_content")
         database.migrate("007_demo_requests")
         database.migrate("008_ai_assistant")
+        database.migrate("009_agent_catalog")
         if database.postgres:
             database.migrate("005_tenant_constraints")
         self.field = FieldOperations(self.db)
@@ -100,12 +101,14 @@ class Workspaces:
             return user
         with self.db() as db:
             row = db.execute("""
-                SELECT m.role, o.id, o.name, o.active FROM members m
+                SELECT m.role, o.id, o.name, o.active,
+                (SELECT enabled FROM organization_agent_catalog WHERE org_id=o.id) AS agent_catalog FROM members m
                 JOIN organizations o ON o.id=m.org_id WHERE m.user_id=?
             """, (user["id"],)).fetchone()
         if not row or not row["active"]:
             return None
-        return {**user, "role": row["role"], "org_id": row["id"], "organization": row["name"]}
+        return {**user, "role": row["role"], "org_id": row["id"], "organization": row["name"],
+                "agent_catalog": bool(row["agent_catalog"])}
 
     @staticmethod
     def _new_user(db, org_id, username, hashed, role):
@@ -186,7 +189,21 @@ class Workspaces:
                 FROM organizations o ORDER BY o.id
             """)]
         flags = self.ai.organization_flags()
-        return [{**row, "ai_assist": flags.get(row["id"], False)} for row in rows]
+        with self.db() as db:
+            agents = {row["org_id"] for row in db.execute("SELECT org_id FROM organization_agent_catalog WHERE enabled=1")}
+        return [{**row, "ai_assist": flags.get(row["id"], False), "agent_catalog": row["id"] in agents} for row in rows]
+
+    def set_agent_catalog(self, org_id, enabled, actor_id=None):
+        """Agentlar (operator) javon rasmidan katalogga mahsulot qo'sha oladimi — korxona bo'yicha kalit."""
+        with self.db() as db:
+            db.write_lock()
+            previous = db.execute("SELECT enabled FROM organization_agent_catalog WHERE org_id=?", (org_id,)).fetchone()
+            if bool(previous and previous["enabled"]) == bool(enabled):
+                return
+            db.execute("DELETE FROM organization_agent_catalog WHERE org_id=?", (org_id,))
+            db.execute("INSERT INTO organization_agent_catalog(org_id,enabled,updated) VALUES(?,?,?)",
+                       (org_id, int(enabled), int(time.time())))
+            self._platform_event(db, actor_id, org_id, "agent_catalog_on" if enabled else "agent_catalog_off", "")
 
     def organization_exists(self, org_id):
         with self.db() as db:
