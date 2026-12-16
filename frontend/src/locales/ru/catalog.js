@@ -105,6 +105,7 @@ export default {
   "Korxonani tanlang": "Выберите компанию",
   "To‘xtatilgan": "Приостановлен",
   "Korxonalar katalogini ko‘rish va CSV yuklash": "Просмотр каталогов компаний и выгрузка CSV",
+  "Korxona katalogi — faqat ko‘rish. Mahsulotni javon tahlilida rasmdan qo‘shasiz.": "Каталог компании — только просмотр. Товары добавляются с фото полки в анализе.",
 
   // ---------- Katalog: amallar ----------
   "Admin paroli:": "Пароль администратора:",

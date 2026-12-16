@@ -8,11 +8,11 @@ export default function mountPage() {
   const fields = ["name", "brand", "category", "barcode"];
   const pageSize = 24;
   let all = [], matches = [], files = [], previewUrls = [];
-  let editing = null, page = 1, revision = 0, busy = false, opening = false, readOnly = false;
+  let editing = null, page = 1, revision = 0, busy = false, opening = false, readOnly = false, platform = false;
   const token = () => { try { return sessionStorage.getItem("rasta-admin") || ""; } catch { return ""; } };
 
   function scoped(url) {
-    return readOnly && orgSelect.value ? url + "?organization=" + encodeURIComponent(orgSelect.value) : url;
+    return platform && orgSelect.value ? url + "?organization=" + encodeURIComponent(orgSelect.value) : url;
   }
 
   async function api(url, opts = {}, retry = true) {
@@ -111,7 +111,7 @@ export default function mountPage() {
     const status = $("status");
     status.hidden = false;
     status.textContent = t("Katalog yuklanmoqda…");
-    if (readOnly && !orgSelect.value) {
+    if (platform && !orgSelect.value) {
       status.textContent = t("Katalogini ko‘rish uchun korxonani tanlang.");
       return;
     }
@@ -463,9 +463,16 @@ export default function mountPage() {
   async function init() {
     const session = await rastaSession;
     if (session.enabled && !session.user) return;
-    if (session.workspaces && !["org_admin", "super_admin"].includes(session.user?.role)) return;
-    readOnly = Boolean(session.workspaces && session.user?.role === "super_admin");
-    if (readOnly) {
+    // agent: korxonaga "agentlar katalogga qo‘shadi" yoqilgan bo‘lsa o‘z korxonasi katalogini faqat ko‘radi
+    const viewer = session.user?.role === "operator" && Boolean(session.user.agent_catalog);
+    if (session.workspaces && !["org_admin", "super_admin"].includes(session.user?.role) && !viewer) return;
+    platform = Boolean(session.workspaces && session.user?.role === "super_admin");
+    readOnly = platform || Boolean(session.workspaces && viewer);
+    if (viewer && session.workspaces) {
+      $("export").hidden = true;
+      $("bundleExport").hidden = true;
+      $("sub").textContent = t("Korxona katalogi — faqat ko‘rish. Mahsulotni javon tahlilida rasmdan qo‘shasiz.");
+    } else if (platform) {
       const { organizations } = await api("/api/organizations");
       orgSelect.replaceChildren(new Option(t("Korxonani tanlang"), ""), ...organizations.map(org =>
         new Option(org.name + (org.active ? "" : " · " + t("To‘xtatilgan")), org.id)));

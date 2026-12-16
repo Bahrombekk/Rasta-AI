@@ -673,10 +673,12 @@ def create_app(cfg: Optional[Config] = None, public: bool = False, *,
                               or path in {"/api/teach", "/api/reindex", "/api/catalog/import", "/api/ai/suggest"})
             analysis_action = path == "/api/analyze" or path.startswith(("/api/analyze/", "/media/"))
             selected = request.query_params.get("organization")
-            # Korxonaga yoqilgan bo'lsa agent javon rasmidan katalogga qo'sha oladi: mavjud mahsulotlar
-            # ro'yxatini ko'radi va /api/teach'ni chaqiradi. Tahrirlash, o'chirish, import — admin ishi.
+            # Korxonaga yoqilgan bo'lsa agent o'z korxonasi katalogini ko'radi (ro'yxat va mahsulot
+            # tafsilotlari) va javon rasmidan /api/teach orqali qo'shadi. Tahrirlash, o'chirish,
+            # import, eksport — admin ishi.
             agent_catalog = (user.get("role") == "operator" and bool(user.get("agent_catalog"))
-                             and (path == "/api/products" and request.method in {"GET", "HEAD"}
+                             and ((path == "/api/products" or path.startswith("/api/products/"))
+                                  and request.method in {"GET", "HEAD"}
                                   or path in {"/api/teach", "/api/ai/suggest"} and request.method == "POST"))
             platform_read = catalog_read and request.method in {"GET", "HEAD"} and user.get("role") == "super_admin"
             if platform_read:

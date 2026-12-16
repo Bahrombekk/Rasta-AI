@@ -503,7 +503,7 @@ export default {
   "Saqlangan kalitni tekshirish": "Проверить сохранённый ключ",
   "AI yoqilgan": "ИИ включён",
   "Agentlar katalogga qo‘shadi": "Агенты пополняют каталог",
-  "Yoqilsa, agentlar javon rasmidagi mahsulotni tanlab katalogga qo‘sha oladi. Tahrirlash va o‘chirish adminda qoladi. Katalog yig‘ib bo‘lingach o‘chirib qo‘ying.": "Если включено, агенты смогут выбирать товар на фото полки и добавлять его в каталог. Редактирование и удаление остаются у администратора. Отключите, когда каталог будет собран.",
+  "Yoqilsa, agentlar korxona katalogini ko‘radi va javon rasmidagi mahsulotni tanlab katalogga qo‘sha oladi. Tahrirlash va o‘chirish adminda qoladi. Katalog yig‘ib bo‘lingach o‘chirib qo‘ying.": "Если включено, агенты смогут просматривать каталог компании, выбирать товар на фото полки и добавлять его в каталог. Редактирование и удаление остаются у администратора. Отключите, когда каталог будет собран.",
   "Agentlarga katalogga qo‘shish ruxsati berildi": "Агентам разрешено пополнять каталог",
   "Agentlarning katalogga qo‘shish ruxsati olib tashlandi": "Агентам запрещено пополнять каталог",
 };

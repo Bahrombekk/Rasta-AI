@@ -47,7 +47,8 @@ def test_agents_add_to_catalog_only_while_super_admin_allows_it(tmp_path, monkey
         assert [p["sku_id"] for p in admin.get("/api/products").json()["products"]] == [sku]
 
         # faqat qo'shish: tahrirlash, o'chirish, paket rasm, import, eksport — admin ishi bo'lib qoladi
-        assert agent.get(f"/api/products/{sku}").status_code == 403
+        assert agent.get(f"/api/products/{sku}").json()["name"] == "Agent topgan"      # katalogni ko'radi
+        assert agent.patch(f"/api/products/{sku}", headers=HEADERS, json={"name": "Boshqa"}).status_code == 403
         assert agent.delete(f"/api/products/{sku}", headers=HEADERS).status_code == 403
         assert agent.post("/api/products", headers=HEADERS, data={"name": "Test"}, files=packshot).status_code == 403
         assert agent.post("/api/reindex", headers=HEADERS).status_code == 403
@@ -60,5 +61,6 @@ def test_agents_add_to_catalog_only_while_super_admin_allows_it(tmp_path, monkey
         assert root.patch("/api/organizations/1", headers=HEADERS, json={**org, "agent_catalog": False}).status_code == 200
         assert agent.post("/api/teach", headers=HEADERS, data=teach, files=image).status_code == 403
         assert agent.get("/api/products").status_code == 403
+        assert agent.get(f"/api/products/{sku}").status_code == 403
         events = [e["action"] for e in root.get("/api/platform/overview").json()["events"]]
         assert events[:2] == ["agent_catalog_off", "agent_catalog_on"]
