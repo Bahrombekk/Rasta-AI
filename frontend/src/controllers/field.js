@@ -32,21 +32,22 @@ export default function mountPage() {
   const nearDay = (day, gap) => gap === 0 ? t("Bugun") : gap === 1 ? t("Ertaga") : gap === -1 ? t("Kecha") : dayText(day);
   const isLate = task => task.status === "pending" && !!task.due && task.due < (task.due.length > 10 ? nowStr() : todayStr());
   const whenText = seconds => nearDay(stampDay(seconds), daysBetween(stampDay(seconds), todayStr())) + ", " + rastaDate(seconds).slice(12);
-  function dueInfo(due, pending = true) {
+  function dueInfo(due, pending = true, short = false) {
     const [day, time = ""] = due.split("T");
     const gap = daysBetween(day, todayStr());
     const late = pending && due < (time ? nowStr() : todayStr());
     let text = nearDay(day, gap) + (time ? ", " + time : "");
-    if (late) text += " · " + (gap < -1 ? t("{n} kun kechikdi", {n: -gap}) : t("kechikdi"));
+    if (short) { /* doskada joy tor: rang o‘zi aytadi */ }
+    else if (late) text += " · " + (gap < -1 ? t("{n} kun kechikdi", {n: -gap}) : t("kechikdi"));
     else if (pending && gap > 1 && gap <= 14) text += " · " + t("{n} kun qoldi", {n: gap});
     return {text, tone: !pending ? "" : late ? "late" : gap === 0 ? "today" : gap === 1 ? "soon" : ""};
   }
   // Muddat yorlig'i; admin uchun bosiladigan tugma — bosilsa sana tanlagich ochiladi.
-  function dueChip(task, editable = false) {
+  function dueChip(task, editable = false, short = false) {
     const pending = task.status === "pending";
     if (!task.due) return editable && pending
       ? `<button type="button" class="kb-due add" data-due="${task.id}">${icon("calendar")}${t("Muddat qo‘yish")}</button>` : "";
-    const info = dueInfo(task.due, pending);
+    const info = dueInfo(task.due, pending, short);
     const inner = icon(info.tone === "late" ? "alert" : "clock") + esc(info.text);
     return editable && pending
       ? `<button type="button" class="kb-due ${info.tone}" data-due="${task.id}" title="${t("Muddatni o‘zgartirish")}">${inner}</button>`
@@ -237,7 +238,7 @@ export default function mountPage() {
       rastaJson(`/api/field/agents/${agent.id}/stores`, "PUT", {store_ids: values.getAll("stores").map(Number)}));
   }
 
-  function createTask(due = "") {
+  function createTask(due = "", agentId = 0) {
     const active = snapshot.agents.filter(agent => agent.active && agent.stores > 0);
     if (!active.length) { error(t("Avval faol agentga do‘kon biriktiring.")); return; }
     open(t("Topshiriq berish"), `
@@ -259,12 +260,15 @@ export default function mountPage() {
         if (agent.value === selected) store.insertAdjacentHTML("beforeend", options(stores.filter(item => store_ids.includes(item.id))));
       } catch (e) { $("field-dialog-error").textContent = e.message; }
     };
+    if (active.some(item => item.id === agentId)) { agent.value = String(agentId); agent.onchange(); }
   }
 
   // Admin doskasi holati: sahifa qayta yuklanganda (saqlashdan keyin) ko'rinish va filtrlar joyida qoladi.
-  const ui = {view: "", col: "plan", agent: "", kind: "", when: "all", from: "", to: "", month: "", day: "", closed: false, visitsOpen: false};
+  const ui = {view: "", group: "status", col: "", agent: "", kind: "", when: "all", from: "", to: "", month: "", day: "", closed: false, visitsOpen: false};
   try { ui.view = localStorage.getItem("rasta-field-view") || ""; } catch { /* brauzer xotirasi yopiq */ }
-  if (!["board", "list", "calendar"].includes(ui.view)) ui.view = matchMedia("(max-width: 700px)").matches ? "list" : "board";
+  try { ui.group = localStorage.getItem("rasta-field-group") || "status"; } catch { /* brauzer xotirasi yopiq */ }
+  if (!["board", "list", "calendar", "team"].includes(ui.view)) ui.view = matchMedia("(max-width: 700px)").matches ? "list" : "board";
+  if (!["status", "due", "agent"].includes(ui.group)) ui.group = "status";
 
   function adminHome() {
     heading(t("Tashriflar"), t("Savdo agentlari, tashriflar va topshiriqlar."),
@@ -289,9 +293,10 @@ export default function mountPage() {
         ${stat("red", "clock", t("Muddati o‘tgan"), allPending.filter(isLate).length)}
         ${stat("amber", "box", t("Topshirilgan tovar"), snapshot.visits.reduce((sum, visit) => sum + (visit.units || 0), 0))}</div>
       <div class="kb-toolbar">
-        <div class="kb-views" role="group" aria-label="${t("Ko‘rinish")}">${[["board", t("Doska"), "layers"], ["list", t("Ro‘yxat"), "menu"], ["calendar", t("Kalendar"), "calendar"]]
+        <div class="kb-views" role="group" aria-label="${t("Ko‘rinish")}">${[["board", t("Doska"), "layers"], ["list", t("Ro‘yxat"), "menu"], ["calendar", t("Kalendar"), "calendar"], ["team", t("Jamoa"), "users"]]
           .map(([key, label, glyph]) => `<button type="button" data-view="${key}">${icon(glyph)}${label}</button>`).join("")}</div>
         <div class="kb-filters">
+          <select class="input" data-filter="group" aria-label="${t("Guruhlash")}">${option("status", t("Guruh: Holat"))}${option("due", t("Guruh: Muddat"))}${option("agent", t("Guruh: Agent"))}</select>
           <select class="input" data-filter="agent" aria-label="${t("Agent")}">${option("", t("Barcha agentlar"))}${snapshot.agents.map(agent => option(agent.username, agent.username)).join("")}</select>
           <select class="input" data-filter="kind" aria-label="${t("Ish turi")}">${option("", t("Barcha turlar"))}${Object.entries(labels).map(([value, label]) => option(value, label)).join("")}${option("visit", t("Tashrif"))}</select>
           <select class="input" data-filter="when" aria-label="${t("Sana")}">${[["all", t("Barcha sanalar")], ["late", t("Muddati o‘tgan")], ["today", t("Bugun")],
@@ -321,7 +326,9 @@ export default function mountPage() {
       filters.forEach(control => {
         control.value = ui[control.dataset.filter];
         if (control.dataset.filter === "when") control.disabled = !dated;
+        if (control.dataset.filter === "group") control.hidden = ui.view !== "board";
       });
+      body.querySelector(".kb-filters").hidden = ui.view === "team";
       body.querySelector(".kb-range").hidden = !dated || ui.when !== "range";
       body.querySelector(".kb-reset").hidden = !(ui.agent || ui.kind || ui.when !== "all");
       body.querySelectorAll(".kb-views [data-view]").forEach(item => item.setAttribute("aria-pressed", String(item.dataset.view === ui.view)));
@@ -334,49 +341,99 @@ export default function mountPage() {
         <div class="kb-row-main"><strong>${esc(visit.store)}</strong><small>${workload(visit)}</small></div>${who(visit.agent)}
         <span class="kb-due${visit.finished ? "" : " soon"}">${icon("clock")}${esc(whenText(visit.started))}</span>${icon("chevron")}</a>`;
 
-      if (ui.view === "board") {
-        const taskCard = task => `<article class="kb-card${isLate(task) ? " late" : ""}">${kind(task)}
-          <strong>${esc(task.title)}</strong><small>${esc(task.store)}</small>
-          ${task.status === "pending" ? dueChip(task, true) : task.completed ? `<span class="kb-due">${icon("check")}${esc(whenText(task.completed))}</span>` : ""}
-          <footer>${who(task.agent)}${task.status === "pending"
-            ? `<button class="kb-cancel" type="button" data-cancel="${task.id}">${t("Bekor qilish")}</button>` : closedState(task)}</footer></article>`;
-        const visitCard = visit => `<a class="kb-card" href="/field?id=${visit.id}">${visitKind}<strong>${esc(visit.store)}</strong>
-          <small>${workload(visit)}</small><span class="kb-due${visit.finished ? "" : " soon"}">${icon("clock")}${esc(whenText(visit.started))}</span>
-          <footer>${who(visit.agent)}</footer></a>`;
-        const column = (title, tone, cards, hint, key) => `<section class="kb-column ${tone}" data-col="${key}"><h2>${title}<small>${count(cards.length)}</small></h2>
-          ${cards.length ? cards.join("") : `<p class="kb-empty">${hint}</p>`}</section>`;
-        view.innerHTML = `<div class="chip-row kb-tabs" role="group" aria-label="${t("Ustunni tanlash")}">${[["team", t("Jamoa"), snapshot.agents.length], ["plan", t("Reja"), pending.length],
-            ["open", t("Jarayonda"), ongoing.length], ["done", t("Bajarilgan"), closed.length], ["visits", t("Yakunlangan"), finished.length]].map(([key, label, total]) =>
-            `<button type="button" class="v2chip" data-show="${key}" aria-pressed="${key === ui.col}">${label}<small>${count(total)}</small></button>`).join("")}</div>
-          <div class="kb-board" data-show="${ui.col}">
-            <section class="kb-column team" data-col="team"><h2>${t("Jamoa")}<small>${count(snapshot.agents.length)}</small></h2>
-              ${snapshot.agents.length ? snapshot.agents.map(agent => `<article class="kb-card">
-                <footer>${who(agent.username)}${status(agent.active ? t("Faol") : t("To‘xtatilgan"), agent.active ? "approved" : "returned")}</footer>
-                <small>${t("{n} ta do‘kon biriktirilgan", {n: count(agent.stores)})}</small>
-                <button class="btn" type="button" data-assign="${agent.id}">${t("Do‘kon biriktirish")}</button></article>`).join("")
-                : `<p class="kb-empty">${t("Xodimlar sahifasida agent hisobini yarating.")}</p>`}</section>
-            ${column(t("Rejalashtirilgan"), "blue", pending.map(taskCard), t("Kutilayotgan topshiriq yo‘q."), "plan")}
-            ${column(t("Jarayonda"), "violet", ongoing.map(visitCard), t("Hozir ochiq tashrif yo‘q."), "open")}
-            ${column(t("Bajarilgan"), "amber", closed.map(taskCard), t("Yopilgan topshiriqlar shu yerda."), "done")}
-            ${column(t("Yakunlangan tashriflar"), "green", finished.map(visitCard), t("Yakunlangan tashriflar shu yerda."), "visits")}
-          </div>`;
-        view.querySelectorAll(".kb-tabs [data-show]").forEach(control => control.onclick = () => {
-          ui.col = view.querySelector(".kb-board").dataset.show = control.dataset.show;
-          view.querySelectorAll(".kb-tabs [data-show]").forEach(item => item.setAttribute("aria-pressed", String(item === control)));
-        });
+      // Muddat bo'yicha guruhlar: doska (muddat bo'yicha) va ro'yxat bir xil bo'linadi.
+      const bucket = task => {
+        if (!task.due) return "none";
+        if (isLate(task)) return "late";
+        const gap = daysBetween(task.due.slice(0, 10), today);
+        return gap <= 0 ? "today" : gap === 1 ? "tomorrow" : gap <= 7 ? "week" : "later";
+      };
+      const groups = [["late", t("Muddati o‘tgan"), "red", ""], ["today", t("Bugun"), "amber", longDay(today)], ["tomorrow", t("Ertaga"), "blue", longDay(addDays(today, 1))],
+        ["week", t("Keyingi 7 kun"), "violet", dayText(addDays(today, 2)) + " – " + dayText(addDays(today, 7))], ["later", t("Keyinroq"), "green", ""], ["none", t("Muddatsiz"), "gray", ""]];
+
+      if (ui.view === "team") {
+        view.innerHTML = snapshot.agents.length ? `<div class="kb-team">${snapshot.agents.map(agent => {
+          const open = allPending.filter(task => task.agent === agent.username);
+          return `<article class="kb-card"><footer>${who(agent.username)}${status(agent.active ? t("Faol") : t("To‘xtatilgan"), agent.active ? "approved" : "returned")}</footer>
+            <small>${t("{n} ta do‘kon biriktirilgan", {n: count(agent.stores)})} · ${t("{n} ta topshiriq", {n: count(open.length)})}${
+              open.some(isLate) ? ` · <span class="kb-late-text">${t("{n} tasi kechikkan", {n: count(open.filter(isLate).length)})}</span>` : ""}</small>
+            <button class="btn" type="button" data-assign="${agent.id}">${icon("store")}${t("Do‘kon biriktirish")}</button></article>`;
+        }).join("")}</div>` : `<p class="kb-empty kb-group">${t("Xodimlar sahifasida agent hisobini yarating.")}</p>`;
         view.querySelectorAll("[data-assign]").forEach(button => button.onclick = () =>
           assign(snapshot.agents.find(agent => agent.id === Number(button.dataset.assign))).catch(e => error(e.message)));
+      } else if (ui.view === "board") {
+        const byDue = ui.group === "due";
+        const taskCard = task => `<article class="kb-card${isLate(task) ? " late" : ""}"${byDue ? ` draggable="true" data-task="${task.id}"` : ""}>
+          <strong>${esc(task.title)}</strong><small class="kb-store">${icon("store")}${esc(task.store)}</small>
+          <div class="kb-meta">${who(task.agent)}${task.status === "pending" ? dueChip(task, true, true)
+            : (task.completed ? `<span class="kb-due">${icon("check")}${esc(whenText(task.completed))}</span>` : "") + closedState(task)}${kind(task)}</div>
+          ${task.status === "pending" ? `<button class="kb-x" type="button" data-cancel="${task.id}" aria-label="${t("Bekor qilish")}" title="${t("Bekor qilish")}">${icon("x")}</button>` : ""}</article>`;
+        const visitCard = visit => `<a class="kb-card" href="/field?id=${visit.id}"><strong>${esc(visit.store)}</strong>
+          <small>${workload(visit)}</small><div class="kb-meta">${who(visit.agent)}
+          <span class="kb-due${visit.finished ? "" : " soon"}">${icon("clock")}${esc(whenText(visit.started))}</span>${visitKind}</div></a>`;
+        const canTake = agent => agent.active && agent.stores > 0;
+        const dropDay = {today, tomorrow: addDays(today, 1), week: addDays(today, 7), later: addDays(today, 14), none: ""};
+        const columns = byDue ? groups.map(([key, title, tone]) => ({key, title, tone, cards: pending.filter(task => bucket(task) === key).map(taskCard),
+            hint: key === "late" ? t("Kechikkan topshiriq yo‘q.") : t("Topshiriq yo‘q."), add: key in dropDay ? {due: dropDay[key]} : null, drop: dropDay[key]}))
+          : ui.group === "agent" ? snapshot.agents.filter(agent => !ui.agent || agent.username === ui.agent).map((agent, index) => ({
+            key: "a" + agent.id, title: agent.username, tone: ["blue", "violet", "amber", "green", "teal", "red"][index % 6],
+            cards: [...ongoing.filter(visit => visit.agent === agent.username).map(visitCard), ...pending.filter(task => task.agent === agent.username).map(taskCard)],
+            hint: t("Ochiq ish yo‘q."), add: canTake(agent) ? {agent: agent.id} : null}))
+          : [{key: "plan", title: t("Rejalashtirilgan"), tone: "blue", cards: pending.map(taskCard), hint: t("Kutilayotgan topshiriq yo‘q."), add: {}},
+            {key: "open", title: t("Jarayonda"), tone: "violet", cards: ongoing.map(visitCard), hint: t("Hozir ochiq tashrif yo‘q.")},
+            {key: "done", title: t("Bajarilgan"), tone: "green", cards: closed.filter(task => task.status === "done").map(taskCard), hint: t("Bajarilgan topshiriqlar shu yerda.")},
+            {key: "cancelled", title: t("Bekor qilingan"), tone: "gray", cards: closed.filter(task => task.status !== "done").map(taskCard), hint: t("Bekor qilingan topshiriqlar shu yerda.")},
+            {key: "visits", title: t("Yakunlangan tashriflar"), tone: "teal", cards: finished.map(visitCard), hint: t("Yakunlangan tashriflar shu yerda.")}];
+        if (!columns.some(item => item.key === ui.col)) ui.col = (columns.find(item => item.cards.length) || columns[0])?.key || "";
+        view.innerHTML = columns.length ? `<div class="chip-row kb-tabs" role="group" aria-label="${t("Ustunni tanlash")}">${columns.map(item =>
+            `<button type="button" class="v2chip" data-show="${item.key}" aria-pressed="${item.key === ui.col}">${esc(item.title)}<small>${count(item.cards.length)}</small></button>`).join("")}</div>
+          <div class="kb-board">${columns.map((item, index) => `<section class="kb-column ${item.tone}${item.key === ui.col ? " shown" : ""}" data-col="${item.key}"${item.drop !== undefined ? ` data-drop="${item.drop}"` : ""}>
+            <h2><span class="kb-status">${esc(item.title)}</span><small>${count(item.cards.length)}</small>
+              ${item.add ? `<button type="button" class="kb-plus" data-add="${index}" aria-label="${t("Topshiriq qo‘shish")}" title="${t("Topshiriq qo‘shish")}">${icon("plus")}</button>` : ""}</h2>
+            <div class="kb-cards">${item.cards.length ? item.cards.join("") : `<p class="kb-empty">${item.hint}</p>`}</div>
+            ${item.add ? `<button type="button" class="kb-add" data-add="${index}">${icon("plus")}${t("Topshiriq qo‘shish")}</button>` : ""}</section>`).join("")}</div>
+          ${byDue ? `<p class="kb-hint">${icon("info")}${t("Kartani boshqa ustunga sudrab, muddatini o‘zgartirishingiz mumkin.")}</p>` : ""}`
+          : `<p class="kb-empty kb-group">${t("Xodimlar sahifasida agent hisobini yarating.")}</p>`;
+        view.querySelectorAll(".kb-tabs [data-show]").forEach(control => control.onclick = () => {
+          ui.col = control.dataset.show;
+          view.querySelectorAll(".kb-column").forEach(item => item.classList.toggle("shown", item.dataset.col === ui.col));
+          view.querySelectorAll(".kb-tabs [data-show]").forEach(item => item.setAttribute("aria-pressed", String(item === control)));
+        });
+        view.querySelectorAll("[data-add]").forEach(button => button.onclick = () => {
+          const add = columns[+button.dataset.add].add;
+          createTask(add.due || "", add.agent || 0);
+        });
+        // Sudrab tashlash: faqat muddat bo'yicha guruhlashda — karta tashlangan ustun sanasini oladi, soati saqlanadi.
+        let dragged = 0;
+        view.querySelectorAll("[draggable]").forEach(card => {
+          card.ondragstart = event => {
+            dragged = Number(card.dataset.task);
+            event.dataTransfer.effectAllowed = "move";
+            event.dataTransfer.setData("text/plain", card.dataset.task);
+            card.classList.add("dragging");
+          };
+          card.ondragend = () => {
+            dragged = 0;
+            card.classList.remove("dragging");
+            view.querySelectorAll(".kb-column.over").forEach(item => item.classList.remove("over"));
+          };
+        });
+        view.querySelectorAll("[data-drop]").forEach(target => {
+          target.ondragover = event => { if (dragged) { event.preventDefault(); target.classList.add("over"); } };
+          target.ondragleave = event => { if (!target.contains(event.relatedTarget)) target.classList.remove("over"); };
+          target.ondrop = async event => {
+            event.preventDefault();
+            target.classList.remove("over");
+            const task = snapshot.tasks.find(item => item.id === dragged), day = target.dataset.drop;
+            if (!task || bucket(task) === target.dataset.col) return;
+            let due = day ? day + (task.due || "").slice(10) : null;
+            if (due && due.length > 10 && due < nowStr()) due = day;       // o'tib ketgan soat bilan yana "kechikkan" bo'lib qolmasin
+            try { await rastaJson(`/api/field/tasks/${task.id}/due`, "PUT", {due}); await load(); } catch (e) { error(e.message); }
+          };
+        });
       } else if (ui.view === "list") {
-        const bucket = task => {
-          if (!task.due) return "none";
-          if (isLate(task)) return "late";
-          const gap = daysBetween(task.due.slice(0, 10), today);
-          return gap <= 0 ? "today" : gap === 1 ? "tomorrow" : gap <= 7 ? "week" : "later";
-        };
         const group = (title, tone, rows, hint = "") => rows.length ? `<section class="kb-group ${tone}"><h2><i class="kb-dot"></i>${title}<small>${count(rows.length)}</small>
           ${hint ? `<em>${esc(hint)}</em>` : ""}</h2>${rows.join("")}</section>` : "";
-        const groups = [["late", t("Muddati o‘tgan"), "red", ""], ["today", t("Bugun"), "amber", longDay(today)], ["tomorrow", t("Ertaga"), "blue", longDay(addDays(today, 1))],
-          ["week", t("Keyingi 7 kun"), "violet", dayText(addDays(today, 2)) + " – " + dayText(addDays(today, 7))], ["later", t("Keyinroq"), "green", ""], ["none", t("Muddatsiz"), "gray", ""]];
         view.innerHTML = `<div class="kb-list">${group(t("Jarayondagi tashriflar"), "violet", ongoing.map(visitRow))}
           ${groups.map(([key, title, tone, hint]) => group(title, tone, pending.filter(task => bucket(task) === key).map(taskRow), hint)).join("")}
           ${pending.length || ongoing.length ? "" : `<p class="kb-empty kb-group">${t("Bu filtr bo‘yicha ochiq topshiriq yo‘q.")}</p>`}
@@ -435,7 +492,11 @@ export default function mountPage() {
       wireTasks();
     }
 
-    filters.forEach(control => control.onchange = () => { ui[control.dataset.filter] = control.value; draw(); });
+    filters.forEach(control => control.onchange = () => {
+      ui[control.dataset.filter] = control.value;
+      if (control.dataset.filter === "group") try { localStorage.setItem("rasta-field-group", ui.group); } catch { /* brauzer xotirasi yopiq */ }
+      draw();
+    });
     body.querySelector(".kb-reset").onclick = () => { Object.assign(ui, {agent: "", kind: "", when: "all", from: "", to: ""}); draw(); };
     body.querySelectorAll(".kb-views [data-view]").forEach(control => control.onclick = () => {
       ui.view = control.dataset.view;
