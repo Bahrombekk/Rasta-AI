@@ -954,3 +954,42 @@ Shu ish davomida topilgan nuqson: `flavour.colour_groups` rang tasmasi bir xil i
 HoloSelecta (vending-javon rasmlari, 109 SKU, quti darajasida belgilangan) eng mos ochiq to'plam, lekin
 Mendeley Data serveri shu kuni 502 qaytardi — yuklab bo'lmadi; keyingi tekshiruv uchun nomzod.
 
+
+## 12. Embedder nomzodlari: DINOv3 va boshqa enkoderlar — 2026-12-23
+
+Hugging Face'dagi 16 ta tasvir enkoderi yakka va birikma holda o'lchandi (timm vaznlari; baholash 2–5-bo'limlardagi
+protokol bilan: har SKU'ga k ta namuna, SKU'larning 25% i katalogdan tashqarida, rang 0.25 + shakl 0.05).
+Koddagi yagona o'zgarish — `embedder.model` da `timm:<model>[@<vaznlar.pt>]` yozuvi; standart sozlama o'zgarmagan.
+
+**DINOv2 → DINOv3** (`timm:vit_base_patch16_dinov3.lvd1689m`, SigLIP2 bilan 0.4/0.6, o'sha preprocessing):
+
+| To'plam | Ko'rsatkich | DINOv2 + SigLIP2 (joriy) | DINOv3 + SigLIP2 |
+|---|---|---|---|
+| RP2K (3000 crop), k=3 | closed / AUROC | 0.778 / 0.807 | 0.810 / 0.837 |
+| RP2K, k=5 | closed | 0.838 | 0.864 |
+| Grocery Store (qadoqli), k=5 | closed | 0.786 | 0.830 |
+| O'z katalog (92 SKU, 361 real crop), k=3 | closed / AUROC / open | 0.816 / 0.808 / 0.684 | 0.826 / 0.824 / 0.726 |
+| O'z katalog, k=1 | closed / open | 0.691 / 0.598 | 0.691 / 0.619 |
+| To'liq pipeline, `IMG_6914` (100 o'lchov) | AUROC / hold-out open | 0.992 / 0.92 | 0.998 / 0.94 |
+| To'liq pipeline, `cola_cans_shelf` | closed / open | 1.00 / 1.00 | 1.00 / 1.00 |
+| Bir crop'ga embedding vaqti (band GPU) | ms | 1.67 | 1.96 |
+
+Hech bir o'lchovda yomonlashmadi. 256 px va ViT-L/H+ qo'shimcha foyda bermadi (L fp16 da NaN beradi).
+
+**Arxivda nozik sozlash.** DINOv3-B ning oxirgi 4 bloki foto arxividagi 70.9 ming crop'da (HDBSCAN klasterlari —
+psevdo-belgi, SupCon, 3000 qadam; sinov katalogiga o'xshash klasterlar chiqarilgan) sozlandi. Yakka model: o'z
+katalog k=3 closed 0.770 → 0.793, open 0.655 → 0.691; RP2K 0.808 → 0.818 (unutish yo'q). Ansambl ichida foyda
+±1 punkt — o'lchov xatosi doirasida, shuning uchun vaznlar repoga qo'shilmagan.
+
+**Sinab ko'rilib, tavsiya etilmaganlar:**
+- *Faqat matnga moslangan enkoderlar* (PE-Core B/L, MobileCLIP2-B, TIPSv2-L, DFN-L, EVA02): o'z katalog crop'larida
+  yakka o'zi joriy ansambldan yuqori (PE-Core L: closed 0.860, open 0.758), lekin to'liq pipeline'da bir brendning
+  ta'mlarini ajrata olmaydi — `IMG_6914` da AUROC 0.992 → 0.897 (PE-Core L), 0.975 (PE-B + MobileCLIP2).
+- *Uch modelli birikmalar* (PE + MobileCLIP2 + DINOv3): kataloglarda +1–2 punkt closed, +5 open; javonda joriy bilan
+  teng, 2–4 baravar sekin.
+- SigLIP2 384 px / so400m, AIMv2-L, DINOv3 S/L/H+ — foyda yo'q.
+
+**Cheklovlar.** Javon sinovi kichik (171 quti, katalog namunasi o'sha rasmdan); 1–2 punktlik farqlar ishonchsiz.
+Chegaralar (τ), negativ baza va serverdagi (A2) tezlik yangi embedder bilan o'lchanmagan. DINOv3 Meta'ning alohida
+litsenziyasi ostida — yoqishdan oldin o'qilishi shart. Yoqilganda: AI base image'ga model qo'shiladi (konteyner
+offline), barcha kataloglar qayta indekslanadi, `recognition.negatives` qayta quriladi.

@@ -55,6 +55,11 @@ embedder:
   # RP2K real javon crop'larida (48 000 so'rov): closed-set 0.699 (eski DINOv2) -> 0.840.
   # Tezroq/yengilroq: model: google/siglip2-base-patch16-224 (bitta model, resize_mode: stretch)
   # Maksimal aniqlik (+2-3 punkt, ~5x og`irroq): "facebook/dinov2-base + google/siglip2-so400m-patch14-224"
+  # Nomzod (hali yoqilmagan): DINOv2 o'rniga DINOv3 —
+  #   model: "timm:vit_base_patch16_dinov3.lvd1689m + google/siglip2-base-patch16-224"
+  # O'lchovlar (BENCHMARK.md, 12-bo'lim): RP2K closed 0.778 -> 0.810, o'z katalog open 0.684 -> 0.726, tezlik deyarli bir xil.
+  # Yoqishdan oldin: Meta DINOv3 litsenziyasini o'qish, barcha kataloglarni qayta indekslash,
+  # chegaralarni qayta kalibrlash va negativ bazani (recognition.negatives) qayta qurish kerak.
   model: "facebook/dinov2-base + google/siglip2-base-patch16-224"
   weights: [0.4, 0.6]   # ansambl og'irliklari (har model uchun)
   batch_size: 64

@@ -8,6 +8,9 @@ Qo'llab-quvvatlanadigan backbone'lar (embedder.model):
   facebook/dinov2-{small,base,large}   — sof vizual (tekstura, naqsh, shakl)
   openai/clip-vit-large-patch14        — vizual + matn/logotip "o'qish"
   google/siglip2-*                     — CLIP oilasi, retrieval uchun kuchli
+  timm:<model>[@<vaznlar.pt>]          — timm kutubxonasidagi model, masalan
+                                         timm:vit_base_patch16_dinov3.lvd1689m (DINOv3);
+                                         @ dan keyin — o'zimiz sozlagan vaznlar fayli
   "A + B"                              — ansambl: L2-normallashgan vektorlar
                                          og'irlik bilan birlashtiriladi
                                          (embedder.weights: [wA, wB])
@@ -140,6 +143,54 @@ class _Backbone:
         return torch.cat([nf.normalize(cls, dim=1), nf.normalize(mean, dim=1)], dim=1)
 
 
+class _TimmBackbone(_Backbone):
+    """timm modeli ("timm:<model>[@<vaznlar.pt>]") — DINOv3 kabi HF'da yopiq turgan modellar uchun.
+
+    Preprocessing (prep_uint8) _Backbone bilan bir xil; o'rtacha/standart og'ish modelning
+    o'z sozlamasidan olinadi. image_size faqat o'lchami erkin modellarda (DINOv3) qo'llanadi,
+    qolganlari o'zi o'qitilgan o'lchamda ishlaydi.
+    """
+
+    def __init__(self, model_name, device, image_size, resize_mode, pooling):
+        import timm
+        import torch
+
+        self.torch = torch
+        self.name = model_name
+        self.kind = "timm"
+        self.device = device
+        self.resize_mode = resize_mode
+        self.pooling = pooling
+        arch, _, ckpt = model_name[len("timm:"):].partition("@")
+        model = timm.create_model(arch.strip(), pretrained=True, num_classes=0)
+        if ckpt.strip():
+            model.load_state_dict(torch.load(ckpt.strip(), map_location="cpu", weights_only=True))
+        pc = model.pretrained_cfg
+        self.mean = np.array(pc.get("mean", [0.485, 0.456, 0.406]), np.float32)
+        self.std = np.array(pc.get("std", [0.229, 0.224, 0.225]), np.float32)
+        free = getattr(model, "dynamic_img_size", False) or "dinov3" in arch
+        self.image_size = int(image_size) if free else int(pc["input_size"][-1])
+        self.dtype = torch.float16 if str(device).startswith("cuda") else torch.float32
+        self.model = model.to(device=device, dtype=self.dtype).eval()
+
+    def forward(self, x):
+        if self.pooling == "cls":
+            return self.model(x)            # modelning o'z yakuniy vektori
+        nf = self.torch.nn.functional
+        tokens = self.model.forward_features(x)
+        cls = tokens[:, 0]
+        mean = tokens[:, self.model.num_prefix_tokens:].mean(dim=1)   # registr tokenlarisiz
+        if self.pooling == "mean":
+            return mean
+        return self.torch.cat([nf.normalize(cls.float(), dim=1),
+                               nf.normalize(mean.float(), dim=1)], dim=1)
+
+
+def _make_backbone(model_name, device, image_size, resize_mode, pooling) -> _Backbone:
+    cls = _TimmBackbone if model_name.startswith("timm:") else _Backbone
+    return cls(model_name, device, image_size, resize_mode, pooling)
+
+
 class Embedder:
     def __init__(
         self,
@@ -169,7 +220,7 @@ class Embedder:
                 return list(v)
             return [v] * len(names)
 
-        self.backbones = [_Backbone(n, device, image_size, rm, pl) for n, rm, pl in
+        self.backbones = [_make_backbone(n, device, image_size, rm, pl) for n, rm, pl in
                           zip(names, per_model(resize_mode, "resize_mode"),
                               per_model(pooling, "pooling"))]
         w = weights or [1.0] * len(names)
