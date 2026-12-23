@@ -794,3 +794,43 @@ def test_flavours_of_one_brand_are_grouped_by_colour_and_label_word():
     assert found == 2 and shown[0] == shown[1] == shown[2] != shown[3] == shown[4] >= 0   # rang bo'yicha ikki guruh (OCR yo'q)
     assert other.flavour == -1                                     # bitta quti — brend ichida ajratadigan narsa yo'q
     assert assign_flavours(boxes[:1], colors[:1]) == 0
+
+
+def test_timm_backbone_pooling_and_checkpoint(tmp_path, monkeypatch):
+    """"timm:<model>[@vaznlar]" backbone: o'lcham, registr tokenlarisiz o'rtacha, vaznlar fayli."""
+    torch = pytest.importorskip("torch")
+    timm = pytest.importorskip("timm")
+    from rasta.embedder import Embedder
+
+    class Tiny(torch.nn.Module):
+        num_prefix_tokens = 3          # CLS + 2 registr
+        pretrained_cfg = {"mean": (0.5, 0.5, 0.5), "std": (0.5, 0.5, 0.5), "input_size": (3, 32, 32)}
+
+        def __init__(self):
+            super().__init__()
+            self.w = torch.nn.Parameter(torch.ones(1))
+
+        def forward_features(self, x):
+            t = torch.zeros(x.shape[0], 7, 4, dtype=x.dtype)
+            t[:, 0, 0] = 1.0           # CLS
+            t[:, 1:3, 1] = 5.0         # registrlar — o'rtachaga kirmasligi kerak
+            t[:, 3:, 2] = 1.0          # patch tokenlar
+            return t * self.w
+
+        def forward(self, x):
+            return self.forward_features(x)[:, 0]
+
+    made = []
+    monkeypatch.setattr(timm, "create_model", lambda arch, **kw: made.append(arch) or Tiny())
+    img = np.full((40, 20, 3), 128, np.uint8)
+
+    e = Embedder("timm:vit_fake_dinov3", device="cpu", image_size=64, pooling="cls+mean")
+    v = e.embed([img])
+    assert made == ["vit_fake_dinov3"] and e.backbones[0].image_size == 64    # DINOv3: o'lcham erkin
+    assert v.shape == (1, 8) and np.allclose(v[0, [0, 6]], 2 ** -0.5) and np.allclose(v[0, 5], 0)
+
+    ck = tmp_path / "ft.pt"
+    torch.save({"w": torch.full((1,), -1.0)}, ck)
+    e2 = Embedder(f"timm:vit_fake@{ck}", device="cpu", pooling="cls")
+    assert e2.backbones[0].image_size == 32                                   # o'qitilgan o'lcham
+    assert np.allclose(e2.embed([img])[0], [-1, 0, 0, 0])
