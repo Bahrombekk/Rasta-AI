@@ -382,13 +382,13 @@ def test_twin_neighbor_respects_brand_variant_and_negative_veto():
     b.match.negative_score = 0.8
     assert adopt_twin_neighbors([a, b], colors, params) == 0
 
-    # internet rasmi (packshot) bilan tanilgan qo'shni yoki nomzod — tayanch emas
+    # mayda qutilarda internet rasmi (packshot) bilan tanilgan qo'shni yoki nomzod — tayanch emas
     a, b, colors, params = _twins([0.95, 0.31])
     b.match.candidates[0]["src"] = "packshot"
-    assert adopt_twin_neighbors([a, b], colors, params) == 0
+    assert adopt_twin_neighbors([a, b], colors, params, clear_width=60) == 0
     a, b, colors, params = _twins([0.95, 0.31])
     a.match.candidates.append({"sku_id": "cola", "score": 0.7, "src": "packshot"})
-    assert adopt_twin_neighbors([a, b], colors, params) == 0
+    assert adopt_twin_neighbors([a, b], colors, params, clear_width=60) == 0
 
     # tayanch qo'shnining o'zi "boshqa mahsulotga ko'proq o'xshaydi" bo'lsa — undan nom olinmaydi
     a, b, colors, params = _twins([0.95, 0.31])
@@ -942,3 +942,21 @@ def test_a_box_cut_from_a_whole_shelf_photo_is_added_as_a_shelf_sample():
     pipe.cfg["onboarding.scene_box_max"] = 0          # o'chirilgan: eski xatti-harakat
     pipe.add_product("a", "A", [photo], boxes=[shelf_cut])
     assert pipe.added == [("packshot", 4)]
+
+
+def test_clear_twin_takes_its_own_top_candidate_even_from_a_packshot():
+    """Yirik, tiniq quti: o'z birinchi nomzodi qo'shnining SKU'si bo'lsa — packshot namunasi ham yetarli."""
+    a, b, colors, params = _twins([0.8, 0.6], cands=(("cola", 0.52), ("pepsi", 0.5)))
+    b.match.candidates[0]["src"] = "packshot"
+    assert adopt_twin_neighbors([a, b], colors, params) == 1          # ko'rinish 0.80 dan past (0.8), lekin >= 0.75
+    assert b.match.sku_id == "cola" and b.context_fixed
+
+    # birinchi nomzod boshqa mahsulot bo'lsa — bu yo'l ishlamaydi
+    a, b, colors, params = _twins([0.78, 0.626], cands=(("pepsi", 0.56), ("cola", 0.52)))
+    assert adopt_twin_neighbors([a, b], colors, params) == 0
+    # rang deyarli bir xil bo'lishi shart (0.95): boshqa ta'm o'tmaydi
+    a, b, colors, params = _twins([0.78, 0.626], color_b=(0.93, 0.3676))
+    assert adopt_twin_neighbors([a, b], colors, params) == 0
+    # mayda quti (40 pikseldan tor) — faqat qat'iy yo'l
+    a, b, colors, params = _twins([0.78, 0.626])
+    assert adopt_twin_neighbors([a, b], colors, params, clear_width=60) == 0

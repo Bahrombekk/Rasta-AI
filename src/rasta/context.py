@@ -297,6 +297,10 @@ def adopt_twin_neighbors(
     relax: float = 0.06,
     max_gap: float = 0.6,
     height_ratio: float = 0.8,
+    clear_width: float = 40.0,
+    clear_sim: float = 0.75,
+    clear_color: float = 0.95,
+    clear_neg_relax: float = 0.06,
 ) -> int:
     """Yonma-yon turgan bir xil mahsulotning biri tanilib, ikkinchisi tanilmay qolishini tuzatadi.
 
@@ -348,6 +352,24 @@ def adopt_twin_neighbors(
                     if ratio < height_ratio:
                         continue
                     visual = _cos(d.vec, n.vec)
+                    # Tiniq ko'rinish yo'li: ikkala quti ham yirik (>= clear_width piksel), qutining O'Z birinchi
+                    # nomzodi aynan qo'shnining SKU'si va ranglari deyarli bir xil bo'lsa — namuna qayerdan
+                    # olinganidan (packshot/crop) qat'i nazar qabul qilinadi. Mayda/xira qutilarda bu yo'l yopiq:
+                    # arxivda 40 pikseldan tor juftlarda xira namunali SKU (Dinay) xatosi tarqalgan (BENCHMARK.md 13.2).
+                    top = m.candidates[0]
+                    if (clear_width and min(d.box.width, n.box.width) >= clear_width
+                            and top["sku_id"] == n.match.sku_id
+                            and visual >= clear_sim and color_cos(d, n) >= clear_color):
+                        tau, min_color, _ = params.limits_for_source(top.get("src"))
+                        strict = params.neg_margin or 0.0
+                        if (top["score"] >= tau - relax and top.get("color", 1.0) >= min_color
+                                and (n.match.negative_score is None
+                                     or n.match.score >= n.match.negative_score - strict)
+                                and (m.negative_score is None
+                                     or top["score"] >= m.negative_score - strict - clear_neg_relax)):
+                            if best is None or visual > best[0]:
+                                best = (visual, n, top)
+                            continue
                     if visual < sim or color_cos(d, n) < color_sim:
                         continue
                     cand = next((c for c in m.candidates if c["sku_id"] == n.match.sku_id), None)

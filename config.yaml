@@ -190,6 +190,11 @@ context:
   # qutining nomzodlari orasida chegaradan relax gacha past bo'lsa -> o'sha SKU. Bitta qo'shni yetarli.
   # Faqat javondan kesilgan namuna (packshot emas) bilan tanilgan qo'shni tayanch bo'ladi va ikkala quti
   # "boshqa mahsulotlar" bazasidan qat'iy margin bilan o'tishi kerak. O'lchov: BENCHMARK.md 13.
+  # Tiniq ko'rinish: ikkala quti ham twin_clear_width pikseldan keng, qutining o'z birinchi nomzodi qo'shnining
+  # SKU'si va rangi deyarli bir xil (>= twin_clear_color) bo'lsa — packshot namunali mahsulot ham qabul qilinadi
+  # (embedding >= 0.75). Mayda qutilarda yopiq: xira namunali SKU xatosi tarqaladi (BENCHMARK.md 13.2).
+  twin_clear_width: 40
+  twin_clear_color: 0.95
   twins: true
   twin_sim: 0.80
   twin_color: 0.90
