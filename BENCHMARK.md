@@ -1055,3 +1055,7 @@ o'qiladi (1.00), to'q rangli Fuse Tea'da esa «tuse» 0.79, «fus» 0.58, «e» 
 emas. `ocr.brand_tie`: ko'rinishi bo'yicha ikki brend orasida qolgan qutida (ballar farqi < `brand_rival_margin`) tanlov
 shu brendlar bilan cheklanadi va xiraroq o'qilgan yozuv (≥ 0.5) ham qabul qilinadi — Fuse Tea 0.790 / Ays Tea 0.786
 qutisi brendga bog'landi. Shu rasmda yozuv tekshiruvi qog'oz ortidagi Gorilla'ning «Flash» deb tanilishini ham bekor qildi.
+
+`ocr.brand_tie` arxivda (30 muzlatgich rasmi, 1 069 quti, OCR protsessorda): 4 ta quti brendga bog'landi — 3 ta Dinay
+(Dinay 0.767–0.782 / Ays Tea 0.772–0.773) va 1 ta Tropic (Micco 0.688 / Fuse Tea 0.688 / Tropic 0.686); ko'rikda
+to'rttasi ham to'g'ri. To'plam kichik.
