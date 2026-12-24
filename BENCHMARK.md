@@ -1087,6 +1087,39 @@ Yo'qolganlar orasida to'g'ri tanish ham bo'lishi mumkin (haqiqiy Fuse Tea sariq 
 qutini «Dinay» deb oladi (baza farqi 0.00–0.03, crop margin ichida). Bu chegara bilan emas, namunani tiniq rasm bilan
 almashtirish orqali tuzaladi. Mavjud kataloglar uchun o'zgarish «Qayta o'rganish» bosilgandan keyin kuchga kiradi.
 
+### 13.2. Tiniq qutilarda qo'shnidan nom olish (packshot namunali mahsulotlar ham)
+
+13.1 dan keyin tester rasmida yonma-yon turgan bir xil, tiniq shishalarning biri noma'lum qolardi (Moxito, Borjomi,
+Fuse Tea): qoida packshot tayanchni taqiqlagan, embedding chegarasi 0.80 (Moxito cocktail juftida 0.767), baza margini
+qat'iy edi. Yangi yo'l: ikkala quti >= 40 piksel, qutining o'z birinchi nomzodi qo'shnining SKU'si, embedding >= 0.75,
+rang >= 0.95, tayanch bazadan qat'iy margin bilan o'tgan, qutining o'zi uchun margin + 0.06.
+
+| Variant | Tester rasmi (41 quti) | Arxivda ko'chirilgan (400 rasm) | Ko'rik |
+|---|---|---|---|
+| 13.1 holati | 28 | 25 | — |
+| Packshot tayanchga ruxsat, qolgani eski | 29 | 26 | farq yo'q |
+| Birinchi nomzod + 0.75, kenglik cheklovisiz | 32 | 162 | Dinay 48 ta — deyarli hammasi xato (xira qutilar) |
+| + kenglik >= 40 px, rang >= 0.95 (yakuniy) | 32 | 38 | brend 38/38 to'g'ri; 3–4 tasida Chernogolovka ta'mi boshqa |
+
+Tester rasmida 32 tanilgan quti ko'rikda to'g'ri; tanilmay qolgan haqiqiy mahsulot 2 ta (bitta Gorilla, bitta qora
+Fuse Tea — o'z birinchi nomzodi boshqa mahsulot). `cola_cans_shelf` va `IMG_6914` o'zgarmadi.
+
+### 13.3. Hugging Face'dan yana uch enkoder (2026-12-24) — almashtirilmadi, bittasi keyingi sinovga
+
+Tester katalogi (131 SKU, 10 bo'linish), 12-bo'lim protokoli; closed / AUROC / open / yirik brend ichida:
+
+| Model | k=1 | k=3 |
+|---|---|---|
+| DINOv3-B + SigLIP2-B (joriy) | 0.693 / 0.774 / 0.622 / 0.627 | 0.820 / 0.839 / 0.729 / 0.781 |
+| `zhanganyi88/Cat2Real-DINOv3-384` (ViT-L, yakka) | 0.775 / 0.776 / 0.662 / 0.735 | 0.858 / 0.853 / 0.758 / 0.833 |
+| Cat2Real + SigLIP2-B | 0.748 / 0.802 / 0.686 / 0.699 | 0.844 / 0.865 / 0.785 / 0.803 |
+| `DeepGlint-AI/mlcd-vit-large-patch14-336` | 0.722 / 0.773 / 0.635 / 0.673 | 0.842 / 0.844 / 0.748 / 0.817 |
+| `Marqo/marqo-ecommerce-embeddings-B` / `-L` | 0.684 / 0.704 closed | 0.825 / 0.826 closed |
+
+Cat2Real katalogda aniq yuqori (+4–8 punkt closed, bir brend ichida +5–11). To'liq pipeline'da (javon rasmlari),
+tezligi (ViT-L, 384 px) va chegaralar bilan o'lchanmagan — 12-bo'limda katalogda yutgan PE-Core javonda yutqazgan edi,
+shuning uchun hozir almashtirilmadi. Model kartasida o'qitish ma'lumoti va o'lchovlar yo'q; DINOv3 litsenziyasi amal qiladi.
+
 `ocr.brand_tie` arxivda (30 muzlatgich rasmi, 1 069 quti, OCR protsessorda): 4 ta quti brendga bog'landi — 3 ta Dinay
 (Dinay 0.767–0.782 / Ays Tea 0.772–0.773) va 1 ta Tropic (Micco 0.688 / Fuse Tea 0.688 / Tropic 0.686); ko'rikda
 to'rttasi ham to'g'ri. To'plam kichik.

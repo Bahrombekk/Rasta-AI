@@ -278,6 +278,8 @@ class RastaPipeline:
                     sim=cfg.get("context.twin_sim", 0.80),
                     color_sim=cfg.get("context.twin_color", 0.90),
                     relax=cfg.get("context.relax", 0.08),
+                    clear_width=cfg.get("context.twin_clear_width", 40),
+                    clear_color=cfg.get("context.twin_clear_color", 0.95),
                 )
             if cfg.get("context.propagate_blocks", False):
                 from .context import propagate_identical
