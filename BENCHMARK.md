@@ -1021,7 +1021,7 @@ qo'shni yetarli, lekin ikki quti o'zaro o'xshashligi to'g'ridan-to'g'ri tekshiri
 
 | Qo'shni juftlar (shu rasm) | embedding cos | rang cos |
 |---|---|---|
-| Bir xil mahsulot (22 juft) | 0.76–0.95 | 0.89–1.00 |
+| Bir xil mahsulot | 0.76–0.95 | 0.89–1.00 |
 | Bir dizayn, boshqa ta'm (Moxito yashil/pushti) | 0.73 | 0.85 |
 | Boshqa mahsulot | 0.44–0.67 | 0.60–0.96 |
 
