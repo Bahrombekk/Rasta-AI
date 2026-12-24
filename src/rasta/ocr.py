@@ -613,14 +613,47 @@ def brand_from_text(texts, brands, *, strong: float = 0.85, big: float = 0.04, e
     return found[0] if len(found) == 1 else None
 
 
+def brand_among(texts, brands, *, min_conf: float = 0.5, edge: float = 0.03):
+    """Bir nechta ANIQ nomzod brenddan qaysi biri qutida yozilgan — xira o'qilgan matn bilan ham.
+
+    `brand_from_text` butun katalog bo'yicha qidiradi, shuning uchun aniq va yirik yozuv talab qiladi.
+    Bu yerda tanlov tor: ko'rinishi bo'yicha deyarli teng ball olgan 2-3 brend. Shuncha tor tanlovda
+    «tuse» (0.79) ham «Fuse» ekanini ko'rsatadi. Brendning asosiy (eng uzun, 4+ harfli) so'zi
+    o'qilgan matnga yaqin bo'lishi kerak; aynan bitta brend mos kelsa — o'sha, aks holda None."""
+    lines = [str(t[0]) for t in texts
+             if float(t[1]) >= min_conf and (len(t) < 4 or (float(t[2]) > edge and float(t[3]) < 1 - edge))]
+    found = []
+    for brand in brands:
+        words = [w for w in _words(brand) if len(w) >= 4]
+        if words and any(_near(max(words, key=len), line) for line in lines):
+            found.append(brand)
+    return found[0] if len(found) == 1 else None
+
+
+def _tied_brands(match, margin: float) -> list[str]:
+    """Eng yaqin nomzoddan `margin` ichida qolgan nomzodlarning brendlari (kamida ikkita har xil bo'lsa)."""
+    if match is None or not match.candidates or margin <= 0:
+        return []
+    top = float(match.candidates[0].get("score", 0.0))
+    brands = []
+    for c in match.candidates:
+        brand = (c.get("brand") or "").strip()
+        if brand and top - float(c.get("score", 0.0)) < margin and _translit(brand) not in map(_translit, brands):
+            brands.append(brand)
+    return brands if len(brands) >= 2 else []
+
+
 def count_brands_with_text(detections, image: np.ndarray, reader, catalog, *, hires=None,
-                           max_boxes: int = 24, strong: float = 0.85, big: float = 0.04) -> int:
+                           max_boxes: int = 24, strong: float = 0.85, big: float = 0.04,
+                           tie_margin: float = 0.0, tie_conf: float = 0.5) -> int:
     """Tanilmagan qutilarni brend bo'yicha sanash: qutida katalogdagi brend nomi yozilgan bo'lsa, quti shu
     brendga qo'shiladi (SKU yoki ta'mi noma'lum qoladi). Avval brend bo'yicha sanaladi, keyin ta'm ajratiladi.
 
     Faqat hech qanday brendga bog'lanmagan qutilar o'qiladi, kattalari birinchi. Yozuv tekshiruvi boshqa
     ta'm yoki hajm deb rad etgan quti ham kiradi (brendi bir xil), boshqa mahsulot deb rad etgani esa — yo'q. Natija: `level="brand"`, `checked="brand:<brend>"`; bunday quti klaster orqali brendni
-    tasdiqlashda tayanch (anchor) bo'ladi. -> nechta quti brendga qo'shildi."""
+    tasdiqlashda tayanch (anchor) bo'ladi. tie_margin > 0 bo'lsa: ko'rinishi bo'yicha ikki brend orasida qolgan
+    (ballari tie_margin ichida) qutida shu brendlardan biri xiraroq o'qilgan bo'lsa ham (ishonch >= tie_conf) qabul
+    qilinadi. -> nechta quti brendga qo'shildi."""
     brands = sorted({(entry.get("brand") or "").strip() for entry in catalog.sku_info().values()} - {""})
     if not brands:
         return 0
@@ -643,6 +676,10 @@ def count_brands_with_text(detections, image: np.ndarray, reader, catalog, *, hi
     counted = 0
     for d, texts in zip(todo, results):
         brand = brand_from_text(texts, brands, strong=strong, big=big)
+        if brand is None:
+            # ikki brend orasida qolgan quti: tanlov tor, xira o'qilgan yozuv ham hal qiladi
+            tied = _tied_brands(d.match, tie_margin)
+            brand = brand_among(texts, tied, min_conf=tie_conf) if tied else None
         if brand is None:
             continue
         base = d.match if d.match is not None else Match(None, None, 0.0, 0.0, False, [])

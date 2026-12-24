@@ -307,7 +307,9 @@ class RastaPipeline:
                 counted = count_brands_with_text(
                     detections, image, self.label_reader, self.catalog, hires=original,
                     max_boxes=int(cfg.get("ocr.brand_boxes", 24)),
-                    strong=float(cfg.get("ocr.brand_conf", 0.85)), big=float(cfg.get("ocr.brand_size", 0.04)))
+                    strong=float(cfg.get("ocr.brand_conf", 0.85)), big=float(cfg.get("ocr.brand_size", 0.04)),
+                    tie_margin=float(self.params.brand_rival_margin or 0.0) if cfg.get("ocr.brand_tie", True) else 0.0,
+                    tie_conf=float(cfg.get("ocr.brand_tie_conf", 0.5)))
             t["ocr"] = (time.perf_counter() - t_ocr) * 1000
             t["ocr_fixed"] = fixed
             t["ocr_branded"] = counted

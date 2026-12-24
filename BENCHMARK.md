@@ -1034,3 +1034,9 @@ Ball ≥ 0.15: muzlatgichlarda F1 0.908 → 0.927, lekin umumiy rasmlarda (gt_de
 
 "Nega tanilmadi" izohi: boshqa brenddagi nomzod deyarli teng ball olgan holat ilgari "o'lchami farq qiladi" deb
 ko'rsatilardi — endi alohida sabab (`rival`).
+
+**Yozuv (OCR) bilan, o'sha rasm.** Rasm kichik (721×1280, bir shisha ~50 px): sariq Fuse Tea'da «fuse», «tea» toza
+o'qiladi (1.00), to'q rangli Fuse Tea'da esa «tuse» 0.79, «fus» 0.58, «e» — brend qoidasi (ishonch ≥ 0.85) uchun yetarli
+emas. `ocr.brand_tie`: ko'rinishi bo'yicha ikki brend orasida qolgan qutida (ballar farqi < `brand_rival_margin`) tanlov
+shu brendlar bilan cheklanadi va xiraroq o'qilgan yozuv (≥ 0.5) ham qabul qilinadi — Fuse Tea 0.790 / Ays Tea 0.786
+qutisi brendga bog'landi. Shu rasmda yozuv tekshiruvi qog'oz ortidagi Gorilla'ning «Flash» deb tanilishini ham bekor qildi.

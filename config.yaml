@@ -146,6 +146,10 @@ ocr:
   brand_boxes: 24       # ...shunday o'qiladigan qutilar soni (kattalari birinchi)
   brand_conf: 0.85      # brend yozuvining eng kam ishonchi
   brand_size: 0.04      # ...va harfining quti kichik tomoniga nisbati
+  # Ko'rinishi bo'yicha ikki brend orasida qolgan quti (ballar farqi < brand_rival_margin): tanlov shu ikki-uch
+  # brend bilan cheklangani uchun xiraroq o'qilgan yozuv ham hal qiladi («tuse» 0.79 -> Fuse Tea, Ays Tea emas).
+  brand_tie: true
+  brand_tie_conf: 0.5
   verify_fill: 3        # tahlil davomida namuna yozuvi o‘qiladigan eski SKU'lar soni
   verify_conf: 0.9      # begona yozuv shu ishonchdan past bo'lsa hisobga olinmaydi
   verify_letters: 5     # ...bitta 4+ harfli so'z yoki yirik parchalarning jami shuncha harfi
