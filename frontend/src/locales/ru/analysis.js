@@ -107,6 +107,7 @@ export default {
   "Tanilmadi: {near}, lekin rangi mos kelmadi ({score}).": "Не распознано: {near}, но не совпал цвет ({score}).",
   "Tanilmadi: {near}, lekin u katalogda yo‘q boshqa mahsulotga ko‘proq o‘xshaydi.": "Не распознано: {near}, но больше похоже на другой товар, которого нет в каталоге.",
   "Tanilmadi: {near}, lekin ikkinchi nomzoddan farqi juda kichik ({score}).": "Не распознано: {near}, но отрыв от второго кандидата слишком мал ({score}).",
+  "Tanilmadi: {near}, lekin «{other}» ga ham deyarli bir xil o‘xshaydi — qaysi biri ekani aniq emas. To‘g‘risini tanlab katalogga qo‘shing.": "Не распознано: {near}, но почти так же похоже на «{other}» — неясно, какой это товар. Выберите правильный и добавьте в каталог.",
   "Tanilmadi: {near}, lekin o‘lchami shu mahsulotning rasmdagi boshqa donalaridan keskin farq qiladi.": "Не распознано: {near}, но размер резко отличается от других единиц этого товара на фото.",
 
   // Bo'sh joy qatlamlari

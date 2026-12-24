@@ -21,7 +21,7 @@ import numpy as np
 
 from .catalog import RecognitionParams, build_catalog
 from .config import Config, resolve_device
-from .context import recover_cluster_brands, recover_occluded_family, smooth_with_context, veto_size_outliers
+from .context import adopt_twin_neighbors, recover_cluster_brands, recover_occluded_family, smooth_with_context, veto_size_outliers
 from .detector import build_detector, merge_split_boxes, suppress_nested
 from .embedder import build_embedder, crop_boxes
 from .features import aspect_ratio, color_descriptors, to_rgb_array
@@ -255,6 +255,13 @@ class RastaPipeline:
             )
             if colors is not None:
                 recover_occluded_family(detections, colors, self.params)
+            if colors is not None and cfg.get("context.twins", True):
+                adopt_twin_neighbors(
+                    detections, colors, self.params,
+                    sim=cfg.get("context.twin_sim", 0.80),
+                    color_sim=cfg.get("context.twin_color", 0.90),
+                    relax=cfg.get("context.relax", 0.08),
+                )
             if cfg.get("context.propagate_blocks", False):
                 from .context import propagate_identical
                 propagate_identical(

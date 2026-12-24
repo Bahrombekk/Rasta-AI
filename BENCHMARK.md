@@ -1012,3 +1012,25 @@ offline), barcha kataloglar qayta indekslanadi, `recognition.negatives` qayta qu
 `docker compose up -d --build --wait`. Har korxona katalogida **Qayta o'rganish** bosilmaguncha eski vektorlar yangi
 model bilan mos kelmaydi — mahsulotlar "noma'lum" chiqadi. Rasmi saqlanmagan SKU'lar qayta indekslanmaydi.
 Docker image qurilishi lokalda sinalmagan.
+
+## 13. Yonma-yon bir xil mahsulotlar: qo'shnidan nom o'tkazish — 2026-12-24
+
+Muzlatgich rasmi (721×1280, 41 quti, katalog 131 SKU): yonma-yon turgan bir xil mahsulotning biri tanilib, ikkinchisi
+tanilmagan (18 Plus 0.758 < τ 0.76; Moxito va Fuse Tea — faqat brend darajasida). `context.twins`: tanilgan bitta
+qo'shni yetarli, lekin ikki quti o'zaro o'xshashligi to'g'ridan-to'g'ri tekshiriladi.
+
+| Qo'shni juftlar (shu rasm) | embedding cos | rang cos |
+|---|---|---|
+| Bir xil mahsulot (22 juft) | 0.76–0.95 | 0.89–1.00 |
+| Bir dizayn, boshqa ta'm (Moxito yashil/pushti) | 0.73 | 0.85 |
+| Boshqa mahsulot | 0.44–0.67 | 0.60–0.96 |
+
+Chegaralar: embedding ≥ 0.80, rang ≥ 0.90, bo'y nisbati ≥ 0.8, nomzod bali ≥ τ − 0.06. Natija: tanilgan 31 → 34,
+yangi xato yo'q. `cola_cans_shelf` (71/73) va `IMG_6914` (52 to'g'ri / 48 noto'g'ri qabul) o'zgarmadi.
+Cheklov: chegaralar bitta rasmdan olingan; tanilgan qo'shnining o'zi xato bo'lsa, xato ko'chadi.
+
+**Sinab ko'rilib, rad etilgan:** detektor qutilariga eng kam ball (bo'sh panjaradagi 0.13–0.14 balli soxta qutilar uchun).
+Ball ≥ 0.15: muzlatgichlarda F1 0.908 → 0.927, lekin umumiy rasmlarda (gt_det) recall 0.897 → 0.772, F1 0.927 → 0.856.
+
+"Nega tanilmadi" izohi: boshqa brenddagi nomzod deyarli teng ball olgan holat ilgari "o'lchami farq qiladi" deb
+ko'rsatilardi — endi alohida sabab (`rival`).

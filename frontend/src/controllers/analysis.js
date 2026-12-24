@@ -136,7 +136,9 @@ export default function mountPage() {
     const why = picked >= 0 && R ? R.detections[picked]?.why : null;
     $("why").hidden = !why;
     if (!why) return;
-    const pct = value => Math.round(value * 100) + "%";
+    // Ball chegaraga juda yaqin bo'lsa ("76% / chegara 76%") farq ko'rinishi uchun o'ndan bir aniqlikda
+    const close = why.sc != null && why.tau != null && Math.round(why.sc * 100) === Math.round(why.tau * 100) && why.sc !== why.tau;
+    const pct = value => (close ? (Math.round(value * 1000) / 10).toFixed(1) : Math.round(value * 100)) + "%";
     const near = why.n ? t("eng yaqin mahsulot — {name}, o‘xshashlik {score} (chegara {limit})", { name: why.n, score: pct(why.sc), limit: pct(why.tau) }) : "";
     const checked = !why.lc ? "" : why.lc.startsWith("support:")
       ? " " + t("Yozuv tekshirildi: qadoqda «{text}» o‘qildi — mos.", { text: why.lc.slice(8) })
@@ -167,6 +169,7 @@ export default function mountPage() {
       color: t("Tanilmadi: {near}, lekin rangi mos kelmadi ({score}).", { near, score: pct(why.c ?? 0) }),
       other: t("Tanilmadi: {near}, lekin u katalogda yo‘q boshqa mahsulotga ko‘proq o‘xshaydi.", { near }),
       ambiguous: t("Tanilmadi: {near}, lekin ikkinchi nomzoddan farqi juda kichik ({score}).", { near, score: pct(why.m) }),
+      rival: t("Tanilmadi: {near}, lekin «{other}» ga ham deyarli bir xil o‘xshaydi — qaysi biri ekani aniq emas. To‘g‘risini tanlab katalogga qo‘shing.", { near, other: why.n2 || "" }),
       size: t("Tanilmadi: {near}, lekin o‘lchami shu mahsulotning rasmdagi boshqa donalaridan keskin farq qiladi.", { near }),
     })[why.r] || "";
   }

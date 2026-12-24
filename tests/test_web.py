@@ -227,6 +227,13 @@ def test_explain_reports_why_a_box_was_or_was_not_recognised():
         sim_threshold_packshot=0.65, neg_margin_packshot=0.03))["r"] == "other"
     assert web.explain(det(0.70, False, margin=0.0), params)["r"] == "ambiguous"
     assert web.explain(det(0.70, False), params)["r"] == "size"                # barcha shartlar o'tgan, lekin bekor qilingan
+    # boshqa brenddagi nomzod deyarli teng ball olgan: "o'lcham" emas, "ikki brend orasida"
+    close = det(0.70, False, brand="Fuse")
+    close.match.candidates.append({"sku_id": "tea", "name": "Ays Tea", "brand": "Ays", "score": 0.69, "src": "packshot"})
+    assert web.explain(close, RecognitionParams(sim_threshold_packshot=0.65, brand_rival_margin=0.025)) | {} == {
+        "n": "Juice", "sc": 0.7, "tau": 0.65, "m": 0.2, "r": "rival", "n2": "Ays Tea"}
+    close.match.candidates[1]["score"] = 0.60
+    assert web.explain(close, RecognitionParams(sim_threshold_packshot=0.65, brand_rival_margin=0.025))["r"] == "size"
     assert web.explain(Detection(Box(0, 0, 1, 1)), params) == {"r": "empty"}
     weak = RecognitionParams(sim_threshold_packshot=0.65, embed_min_packshot=0.6)
     assert web.explain(det(0.66, False, dino=0.58), weak)["r"] == "weak"
