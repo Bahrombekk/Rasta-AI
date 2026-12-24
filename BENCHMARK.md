@@ -1104,6 +1104,12 @@ rang >= 0.95, tayanch bazadan qat'iy margin bilan o'tgan, qutining o'zi uchun ma
 Tester rasmida 32 tanilgan quti ko'rikda to'g'ri; tanilmay qolgan haqiqiy mahsulot 2 ta (bitta Gorilla, bitta qora
 Fuse Tea — o'z birinchi nomzodi boshqa mahsulot). `cola_cans_shelf` va `IMG_6914` o'zgarmadi.
 
+**Bir brendning boshqa ta'mi birinchi o'rinda turgan quti.** Tester rasmidagi soyada qolgan qora Fuse Tea: birinchi
+nomzod Fuse Tea romashka (0.790), qora choy uchinchi (0.758); yonidagi qora Fuse Tea bilan embedding 0.831, rang 0.889.
+Qo'shimcha shart: brend bir xil, qo'shnining SKU'si birinchi nomzoddan ko'pi bilan 0.04 past, embedding >= 0.80,
+rang >= 0.85 va qatordagi boshqa tanilgan mahsulotlardan ko'ra aynan shu qo'shniga o'xshashroq. Tester rasmi 32 → 33;
+arxivda 38 → 42 (4 ta yangi juft ko'rildi: 3 tasi to'g'ri, 1 tasida Ays Tea ta'mi shubhali).
+
 ### 13.3. Hugging Face'dan yana uch enkoder (2026-12-24) — almashtirilmadi, bittasi keyingi sinovga
 
 Tester katalogi (131 SKU, 10 bo'linish), 12-bo'lim protokoli; closed / AUROC / open / yirik brend ichida:

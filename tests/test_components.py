@@ -8,6 +8,8 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
+from dataclasses import replace
+
 import numpy as np
 import pytest
 
@@ -960,3 +962,22 @@ def test_clear_twin_takes_its_own_top_candidate_even_from_a_packshot():
     # mayda quti (40 pikseldan tor) — faqat qat'iy yo'l
     a, b, colors, params = _twins([0.78, 0.626])
     assert adopt_twin_neighbors([a, b], colors, params, clear_width=60) == 0
+
+
+def test_clear_twin_takes_the_neighbours_flavour_when_a_sibling_ranks_first():
+    """Soyadagi shisha: birinchi nomzod — o'sha brendning boshqa ta'mi; qo'shniga aniq o'xshasa uning ta'mi olinadi."""
+    def case(**kw):
+        a, b, colors, params = _twins([0.85, 0.527], color_b=(0.89, 0.456),
+                                      cands=(("cola_zero", 0.55), ("cola", 0.52)), **kw)
+        a.match = replace(a.match, brand="Cola")
+        b.match.candidates[0]["brand"] = "Cola"
+        return a, b, colors, params
+
+    a, b, colors, params = case()
+    assert adopt_twin_neighbors([a, b], colors, params) == 1 and b.match.sku_id == "cola"
+    a, b, colors, params = case()
+    b.match.candidates[0]["brand"] = "Pepsi"                # birinchi nomzod boshqa brend
+    assert adopt_twin_neighbors([a, b], colors, params) == 0
+    a, b, colors, params = case()
+    b.match.candidates[1]["score"] = 0.50                   # qo'shnining SKU'si juda orqada
+    assert adopt_twin_neighbors([a, b], colors, params) == 0
