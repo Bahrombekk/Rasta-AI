@@ -8,7 +8,7 @@ Loyiha quyidagilarni bitta serverda ishga tushiradi (docker-compose):
 | **FastAPI backend** | Hisoblar, vektor katalogi, tahlil natijalari | RAM + CPU |
 | **Qdrant (ichki/lokal rejim)** | SKU vektor bazasi — `data/qdrant` volume | RAM + disk |
 | **Detektor ansambli** | yolo11-s (SKU-110K) + yolo11m (COCO butilka) | GPU/CPU |
-| **Embedding ansambli** | DINOv2-base + SigLIP2-base | GPU/CPU (eng og'iri) |
+| **Embedding ansambli** | DINOv3-base + SigLIP2-base | GPU/CPU (eng og'iri) |
 | **FastAPI AI xizmati** | Alohida konteynerda deteksiya va embedding hisoblash | GPU/CPU |
 
 > Eslatma: Qdrant **alohida server emas** — `qdrant-client` lokal (fayl) rejimida ishlaydi, volume'da saqlanadi. Alohida ma'lumotlar bazasi serveri shart emas.
@@ -51,7 +51,7 @@ GPU'siz ham ishlaydi (`config.yaml` da `device: auto` → GPU yo'q bo'lsa CPU). 
 
 **VRAM (GPU xotira), FP32 da taxminan:**
 - SigLIP2-base: ~1.5 GB (eng kattasi)
-- DINOv2-base (86M): ~0.4 GB
+- DINOv3-base (86M): ~0.4 GB
 - yolo11m + yolo11-s: ~0.5 GB
 - Aktivatsiyalar (batch 64 @ 224px, detektsiya @ 1280px): ~1.5–2.5 GB
 - **Jami peak: ~4–5 GB** → **6 GB minimum**, 8 GB bemalol
@@ -67,7 +67,7 @@ GPU'siz ham ishlaydi (`config.yaml` da `device: auto` → GPU yo'q bo'lsa CPU). 
 
 **Disk:**
 - Docker image (torch-cuda bilan): ~8–10 GB
-- HF kesh (DINOv2 + SigLIP2 modellari): ~1.5 GB
+- HF kesh (DINOv3 + SigLIP2 modellari; eski DINOv2 ham image ichida qoladi): ~1.9 GB
 - Model og'irliklari (`models/weights/`): ~0.1 GB
 - Qdrant volume + katalog rasmlari: SKU soniga qarab o'sadi
 - OS + zaxira: ~10 GB

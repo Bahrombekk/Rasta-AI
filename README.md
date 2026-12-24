@@ -16,7 +16,7 @@ Natijalar va barcha sinovlar: **[BENCHMARK.md](BENCHMARK.md)** (≈680 000 so'ro
 ```
 Rasm → YOLO detektor (SKU-110K) → ichma-ich qutilarni tozalash
      → javon qatorlari (pastki chiziq bo'yicha) + orqa fonni ajratish
-     → embedding: DINOv2 + SigLIP2 ansambli  ┐
+     → embedding: DINOv3 + SigLIP2 ansambli  ┐
      → rang deskriptori (HSV, fazoviy)       ├→ gibrid qidiruv (open-set, kalibrlangan τ)
      → shakl (tomonlar nisbati)              ┘
      → javon konteksti (qo'shnilar) → noma'lumlarni klasterlash (HDBSCAN)
@@ -57,7 +57,7 @@ pip install -r backend/requirements.txt
 pip install -r requirements.lock.txt --extra-index-url https://download.pytorch.org/whl/cu128
 ```
 
-Birinchi ishga tushirishda `facebook/dinov2-base` va `google/siglip2-base-patch16-224`
+Birinchi ishga tushirishda `timm/vit_base_patch16_dinov3.lvd1689m` va `google/siglip2-base-patch16-224`
 HuggingFace'dan avtomatik yuklanadi (~1.2 GB).
 
 ## Tez boshlash

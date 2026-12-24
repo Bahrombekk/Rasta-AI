@@ -993,3 +993,22 @@ katalog k=3 closed 0.770 → 0.793, open 0.655 → 0.691; RP2K 0.808 → 0.818 (
 Chegaralar (τ), negativ baza va serverdagi (A2) tezlik yangi embedder bilan o'lchanmagan. DINOv3 Meta'ning alohida
 litsenziyasi ostida — yoqishdan oldin o'qilishi shart. Yoqilganda: AI base image'ga model qo'shiladi (konteyner
 offline), barcha kataloglar qayta indekslanadi, `recognition.negatives` qayta quriladi.
+
+### 12.1. DINOv3 yoqildi — 2026-12-24
+
+`embedder.model` standart qiymati DINOv3 + SigLIP2 ga o'tkazildi (prodda sinash uchun). Yoqishdan oldingi tekshiruvlar:
+
+- **Chegaralar o'zgarmadi.** O'z katalog (92 SKU, 361 crop, 20 urinish): eng yaxshi τ k=1 da 0.77 → 0.77, k=2 da 0.77 → 0.77,
+  k=3 da 0.81 → 0.80. Xom vektor o'xshashligi: bir SKU ichida median 0.785 → 0.785, boshqa SKU'lar p95 0.661 → 0.646.
+  Shu sababli `sim_threshold`, `embed_min_packshot` va boshqalar qayta sozlanmadi.
+- **Negativ baza qayta qurildi** — `models/negatives/aptash_v2.npz` (o'sha 2 657 klaster, 221 ming crop arxiv rasmlaridan
+  qayta kesilib yangi embedder bilan hisoblandi: `scripts/build_negative_bank.py --reembed`). SigLIP qismi v1 bilan
+  aynan bir xil chiqdi (cos 1.000) — kesish mantiqi to'g'ri. `aptash_v1.npz` orqaga qaytish uchun saqlangan.
+- **To'liq tizim, standart chegaralar va negativ baza bilan (internet o'chiq):** `cola_cans_shelf` 71/73 → 71/73;
+  `IMG_6914` (4 bo'linish, 100 o'lchov) to'g'ri 53 → 52, noto'g'ri qabul 47 → 48. Ya'ni bu kichik javon sinovida
+  farq yo'q; foyda 12-bo'limdagi katalog benchmarklarida ko'rinadi.
+
+**Deploy:** `docker build -f ai/Dockerfile.base -t rasta-ai-base:1 .` (faqat oxirgi qatlam yuklanadi), so'ng odatdagi
+`docker compose up -d --build --wait`. Har korxona katalogida **Qayta o'rganish** bosilmaguncha eski vektorlar yangi
+model bilan mos kelmaydi — mahsulotlar "noma'lum" chiqadi. Rasmi saqlanmagan SKU'lar qayta indekslanmaydi.
+Docker image qurilishi lokalda sinalmagan.
