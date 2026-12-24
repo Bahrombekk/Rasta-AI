@@ -288,6 +288,11 @@ def propagate_identical(
     return fixed
 
 
+def _same_brand(a, b) -> bool:
+    a, b = (a or "").strip().lower(), (b or "").strip().lower()
+    return bool(a) and a == b
+
+
 def adopt_twin_neighbors(
     detections: list[Detection],
     colors,
@@ -301,6 +306,8 @@ def adopt_twin_neighbors(
     clear_sim: float = 0.75,
     clear_color: float = 0.95,
     clear_neg_relax: float = 0.06,
+    sibling_gap: float = 0.04,
+    sibling_color: float = 0.85,
 ) -> int:
     """Yonma-yon turgan bir xil mahsulotning biri tanilib, ikkinchisi tanilmay qolishini tuzatadi.
 
@@ -370,6 +377,28 @@ def adopt_twin_neighbors(
                             if best is None or visual > best[0]:
                                 best = (visual, n, top)
                             continue
+                    # Bir brendning boshqa ta'mi birinchi o'rinda turgan tiniq quti (soyada qolgan shisha):
+                    # brend bir xil, qo'shnining SKU'si nomzodlar orasida birinchisidan ko'pi bilan
+                    # sibling_gap past, ko'rinishi qo'shniga aniq o'xshash va qatordagi tanilgan qutilar
+                    # ichida aynan shu qo'shniga eng o'xshash bo'lsa — qo'shnining ta'mi olinadi.
+                    if (clear_width and sibling_gap and min(d.box.width, n.box.width) >= clear_width
+                            and top["sku_id"] != n.match.sku_id and visual >= sim
+                            and color_cos(d, n) >= sibling_color
+                            and _same_brand(top.get("brand"), n.match.brand)):
+                        sib = next((c for c in m.candidates if c["sku_id"] == n.match.sku_id), None)
+                        rivals = [_cos(d.vec, o.vec) for o in row_dets
+                                  if o is not d and o is not n and o.match.is_known and o.match.sku_id != n.match.sku_id]
+                        if sib is not None and sib["score"] >= top["score"] - sibling_gap and visual > max(rivals, default=0.0):
+                            tau, min_color, _ = params.limits_for_source(sib.get("src"))
+                            strict = params.neg_margin or 0.0
+                            if (sib["score"] >= tau - relax and sib.get("color", 1.0) >= min_color
+                                    and (n.match.negative_score is None
+                                         or n.match.score >= n.match.negative_score - strict)
+                                    and (m.negative_score is None
+                                         or sib["score"] >= m.negative_score - strict - clear_neg_relax)):
+                                if best is None or visual > best[0]:
+                                    best = (visual, n, sib)
+                                continue
                     if visual < sim or color_cos(d, n) < color_sim:
                         continue
                     cand = next((c for c in m.candidates if c["sku_id"] == n.match.sku_id), None)
