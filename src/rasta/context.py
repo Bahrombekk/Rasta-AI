@@ -306,6 +306,8 @@ def adopt_twin_neighbors(
     (cos >= color_sim) va bo'y (nisbat >= height_ratio). Ustiga, qo'shnining SKU'si qutining o'z
     nomzodlari orasida chegaradan ko'pi bilan `relax` past ball bilan bo'lishi shart.
 
+    Tayanch qo'shni ham, qutining nomzodi ham javondan kesilgan namuna (packshot emas) bo'lishi va
+    "boshqa mahsulotlar" bazasidan qat'iy margin bilan o'tishi shart — kuchsiz tanish ko'chirilmaydi.
     Faqat noma'lum va brend darajasidagi (o'sha brend) qutilar o'zgaradi; tanilgan, variant deb
     topilgan yoki yozuvi boshqa chiqqan qutilarga tegilmaydi. Zanjir bo'ylab tarqaladi (A tanilgan,
     B unga o'xshash, C esa B ga), lekin har qadamda o'zaro o'xshashlik qayta tekshiriladi.
@@ -354,9 +356,22 @@ def adopt_twin_neighbors(
                     tau, min_color, neg_margin = params.limits_for_source(cand.get("src"))
                     if cand["score"] < tau - relax or cand.get("color", 1.0) < min_color:
                         continue
-                    # "boshqa mahsulotlar" bazasining veto'si saqlanadi
-                    if (m.negative_score is not None and neg_margin is not None
-                            and cand["score"] < m.negative_score - neg_margin):
+                    # Faqat javondan kesilgan haqiqiy namuna bilan tanilgan mahsulot tayanch bo'la oladi.
+                    # Internet rasmi (packshot) bilan tanish past chegarada chiqadi va xira/mayda qutilarda
+                    # tez-tez xato: 400 arxiv rasmida packshot tayanchli 60 ko'chirishdan ~51 tasi noto'g'ri
+                    # nom tarqatgan, crop tayanchli 25 tasida bunday xato ko'rinmagan (BENCHMARK.md 13).
+                    anchor_src = n.match.candidates[0].get("src") if n.match.candidates else None
+                    if cand.get("src") == "packshot" or anchor_src == "packshot":
+                        continue
+                    # "Boshqa mahsulotlar" bazasi bu yerda QAT'IY (real crop margini bilan) qo'llanadi —
+                    # tayanch qo'shniga ham, qutining o'ziga ham. Packshot SKU'lar uchun asosiy qaror
+                    # yumshoq margin bilan chiqadi; shunday kuchsiz tanishni yon qutiga ko'chirish
+                    # xatoni ko'paytiradi (arxiv: mayda Gorilla bankalari «Moxito» deb tarqalgan).
+                    strict = params.neg_margin
+                    if strict is not None and (
+                            (m.negative_score is not None and cand["score"] < m.negative_score - strict)
+                            or (n.match.negative_score is not None
+                                and n.match.score < n.match.negative_score - strict)):
                         continue
                     if best is None or visual > best[0]:
                         best = (visual, n, cand)

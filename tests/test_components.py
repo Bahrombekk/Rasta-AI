@@ -382,6 +382,21 @@ def test_twin_neighbor_respects_brand_variant_and_negative_veto():
     b.match.negative_score = 0.8
     assert adopt_twin_neighbors([a, b], colors, params) == 0
 
+    # internet rasmi (packshot) bilan tanilgan qo'shni yoki nomzod — tayanch emas
+    a, b, colors, params = _twins([0.95, 0.31])
+    b.match.candidates[0]["src"] = "packshot"
+    assert adopt_twin_neighbors([a, b], colors, params) == 0
+    a, b, colors, params = _twins([0.95, 0.31])
+    a.match.candidates.append({"sku_id": "cola", "score": 0.7, "src": "packshot"})
+    assert adopt_twin_neighbors([a, b], colors, params) == 0
+
+    # tayanch qo'shnining o'zi "boshqa mahsulotga ko'proq o'xshaydi" bo'lsa — undan nom olinmaydi
+    a, b, colors, params = _twins([0.95, 0.31])
+    a.match.negative_score = 0.8                               # tayanch bali 0.7 < 0.8 - 0.03
+    assert adopt_twin_neighbors([a, b], colors, params) == 0
+    a.match.negative_score = 0.72
+    assert adopt_twin_neighbors([a, b], colors, params) == 1
+
 
 def test_twin_neighbor_spreads_along_a_block():
     a, b, colors, params = _twins([0.95, 0.31])

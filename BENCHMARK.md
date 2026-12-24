@@ -1025,9 +1025,24 @@ qo'shni yetarli, lekin ikki quti o'zaro o'xshashligi to'g'ridan-to'g'ri tekshiri
 | Bir dizayn, boshqa ta'm (Moxito yashil/pushti) | 0.73 | 0.85 |
 | Boshqa mahsulot | 0.44–0.67 | 0.60–0.96 |
 
-Chegaralar: embedding ≥ 0.80, rang ≥ 0.90, bo'y nisbati ≥ 0.8, nomzod bali ≥ τ − 0.06. Natija: tanilgan 31 → 34,
-yangi xato yo'q. `cola_cans_shelf` (71/73) va `IMG_6914` (52 to'g'ri / 48 noto'g'ri qabul) o'zgarmadi.
-Cheklov: chegaralar bitta rasmdan olingan; tanilgan qo'shnining o'zi xato bo'lsa, xato ko'chadi.
+Chegaralar: embedding ≥ 0.80, rang ≥ 0.90, bo'y nisbati ≥ 0.8, nomzod bali ≥ τ − 0.06.
+
+**Arxivda tekshiruv (400 muzlatgich rasmi, 14 984 quti, o'sha katalog; to'g'ri javoblar belgilanmagan — o'zgargan
+qutilar qo'shnisi bilan yonma-yon ko'z bilan ko'rildi):**
+
+| Qoida varianti | Ko'chirilgan nomlar | Ko'rik natijasi |
+|---|---|---|
+| Cheklovsiz (birinchi variant) | 833 | Juftlar bir xil mahsulot, lekin ko'pida tayanchning o'zi xato: `fuse_tea_romashka_mango` 439 marta — Chernogolovka, sharbat, do'kon yozuviga; mayda Gorilla bankalari «Moxito» deb |
+| + negativ baza qat'iy margin bilan (ikkala quti) | 85 | ~35 to'g'ri (Chernogolovka, Ays Tea), ~50 xato — hammasi packshot tayanchli, xira/mayda qutilar |
+| + faqat crop namunali tayanch (yakuniy) | 25 | Chernogolovka 23, boshqa 2; ko'rikda noto'g'ri brend ko'rinmadi, ta'm darajasi tekshirilmagan |
+
+Xulosa: qoida xatoni yaratmaydi, lekin tayanch xato bo'lsa uni ko'chiradi; packshot bilan tanish (τ 0.65,
+`neg_margin_packshot` 0.12) tayanch bo'lishga yaramaydi. Misol: 28×80 pikselli Gorilla bankasi «Moxito cocktail» ga
+0.824 ball olgan, negativ baza esa 0.879 ko'rsatgan — yumshoq margin sababli rad etilmagan. Bu asosiy tanishning
+o'z muammosi (packshot SKU'lar mayda/xira qutilarga "yopishadi") va alohida o'lchov talab qiladi.
+
+Yakuniy qoida bilan tester rasmida: 18 Plus tuzaldi (31 → 32); Moxito va Fuse Tea packshot bilan tanilgani uchun
+brend darajasida qoldi. `cola_cans_shelf` va `IMG_6914` o'zgarmadi.
 
 **Sinab ko'rilib, rad etilgan:** detektor qutilariga eng kam ball (bo'sh panjaradagi 0.13–0.14 balli soxta qutilar uchun).
 Ball ≥ 0.15: muzlatgichlarda F1 0.908 → 0.927, lekin umumiy rasmlarda (gt_det) recall 0.897 → 0.772, F1 0.927 → 0.856.

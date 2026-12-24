@@ -183,8 +183,8 @@ context:
   # Yonma-yon turgan bir xil mahsulotning biri tanilib, ikkinchisi tanilmay qolsa: ikki quti o'zaro
   # o'xshash (embedding >= twin_sim, rang >= twin_color, bo'yi teng) va tanilgan qo'shnining SKU'si
   # qutining nomzodlari orasida chegaradan relax gacha past bo'lsa -> o'sha SKU. Bitta qo'shni yetarli.
-  # O'lchov (muzlatgich rasmi, 41 quti): bir xil mahsulotlar 0.76-0.95 / rang 0.89-1.00,
-  # bir dizayndagi boshqa ta'm 0.73 / rang 0.85; tanilgan 31 -> 34, yangi xato yo'q.
+  # Faqat javondan kesilgan namuna (packshot emas) bilan tanilgan qo'shni tayanch bo'ladi va ikkala quti
+  # "boshqa mahsulotlar" bazasidan qat'iy margin bilan o'tishi kerak. O'lchov: BENCHMARK.md 13.
   twins: true
   twin_sim: 0.80
   twin_color: 0.90
