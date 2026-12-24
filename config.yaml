@@ -117,11 +117,11 @@ recognition:
   # Boshqa mahsulotlar bazasi (foto arxividan 2 657 ta real mahsulot klasteri):
   # so'rov bazadagi mahsulotga katalogdagidan neg_margin dan ko'proq o'xshasa -> noma'lum.
   # Kichik katalogda Lipton/Sprite/Pepsi'ning "Черноголовка" deb tanilishini to'xtatadi.
-  # Packshot SKU uchun yumshoqroq: internet rasmi javondagi shishaga real crop'dan
-  # doim kamroq o'xshaydi (sinov: haqiqiy moslik farqi 0.06–0.17, xatolar 0.08–0.26).
+  # Packshot SKU uchun biroz yumshoqroq. 0.12 edi (DINOv2 davridagi kichik sinovdan); DINOv3 bilan 400 arxiv
+  # rasmida farqi 0.04 dan katta bo'lgan packshot tanishlarning hammasi xato chiqdi (BENCHMARK.md 13).
   negatives: models/negatives/aptash_v2.npz   # DINOv3 ansambli bilan qurilgan (v1 — DINOv2 uchun)
   neg_margin: 0.03
-  neg_margin_packshot: 0.12
+  neg_margin_packshot: 0.04
   neg_exclude: 0.85
 
 # Yorliqdagi yozuvni o'qish (OCR). Alohida xizmat (ocr/) ulangan bo'lsa ishlaydi: manzili
@@ -174,6 +174,11 @@ onboarding:
   # Oq/bir xil fonli rasm (internet packshot) mahsulot chegarasigacha kesiladi,
   # "packshot" deb belgilanadi va augmentatsiya qilinadi (rasmlar soniga qaramay).
   packshot_crop: true
+  # Namunadagi mahsulot qutisi kadrning shu ulushidan kichik bo'lsa — bu butun javon/muzlatgich fotosidan
+  # chizib olingan mayda quti: studiya rasmi emas, oddiy javon crop'i sifatida qo'shiladi (augmentatsiyasiz,
+  # sim_threshold va neg_margin bilan). O'lchangan: javon fotosidagi qutilar 0.5–2.1%, qo'lda/stolda olingan
+  # namunalar 6.4% dan yuqori. 0 — o'chirish. O'lchov: BENCHMARK.md 13.
+  scene_box_max: 0.03
 
 context:
   # Noma'lum mahsulot chap va o'ng qo'shnisi bir xil SKU bo'lsa va shu SKU uning

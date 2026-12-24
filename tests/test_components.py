@@ -905,3 +905,40 @@ def test_timm_backbone_pooling_and_checkpoint(tmp_path, monkeypatch):
     e2 = Embedder(f"timm:vit_fake@{ck}", device="cpu", pooling="cls")
     assert e2.backbones[0].image_size == 32                                   # o'qitilgan o'lcham
     assert np.allclose(e2.embed([img])[0], [-1, 0, 0, 0])
+
+
+def test_a_box_cut_from_a_whole_shelf_photo_is_added_as_a_shelf_sample():
+    """Butun javon fotosidan chizib olingan mayda quti — packshot emas: augmentatsiyasiz, "crop" chegarasi bilan."""
+    from rasta.pipeline import RastaPipeline
+
+    class Fake:
+        add_product = RastaPipeline.add_product
+
+        def __init__(self):
+            self.cfg = {"onboarding.packshot_crop": True, "onboarding.augment": 4}
+            self.added = []
+            self.catalog = self
+
+        def _label_words(self, images):
+            return None
+
+        def describe_images(self, images):
+            return np.zeros((len(images), 4), np.float32), np.zeros((len(images), 3), np.float32), [1.0] * len(images)
+
+        def add_sku(self, sku_id, name, vecs, extra=None, colors=None, aspects=None):
+            self.added.append((extra["src"], len(vecs)))
+            return len(vecs)
+
+    rng = np.random.default_rng(0)
+    photo = rng.integers(0, 255, (800, 450, 3), dtype=np.uint8)
+    shelf_cut = [0.30, 0.68, 0.39, 0.80]     # kadrning ~1% — javondagi bitta shisha
+    in_hand = [0.30, 0.20, 0.70, 0.90]       # kadrning 28% — qo'lda/stolda olingan namuna
+
+    pipe = Fake()
+    assert pipe.add_product("a", "A", [photo, photo], boxes=[shelf_cut, in_hand]) == 5
+    assert pipe.added == [("crop", 1), ("packshot", 4)]
+
+    pipe = Fake()
+    pipe.cfg["onboarding.scene_box_max"] = 0          # o'chirilgan: eski xatti-harakat
+    pipe.add_product("a", "A", [photo], boxes=[shelf_cut])
+    assert pipe.added == [("packshot", 4)]

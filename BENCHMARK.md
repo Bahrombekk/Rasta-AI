@@ -1056,6 +1056,37 @@ emas. `ocr.brand_tie`: ko'rinishi bo'yicha ikki brend orasida qolgan qutida (bal
 shu brendlar bilan cheklanadi va xiraroq o'qilgan yozuv (≥ 0.5) ham qabul qilinadi — Fuse Tea 0.790 / Ays Tea 0.786
 qutisi brendga bog'landi. Shu rasmda yozuv tekshiruvi qog'oz ortidagi Gorilla'ning «Flash» deb tanilishini ham bekor qildi.
 
+### 13.1. "Yopishqoq" katalog namunalari — asosiy tanishdagi xato
+
+O'sha 400 arxiv rasmida (14 984 quti) tester katalogi 2 627 qutini "tanigan", shundan 1 842 tasi packshot namunasi
+bilan; ko'rikda ularning deyarli hammasi xato (ko'k suv shishasi «Red Bull», Gorilla «Moxito», xira qutilar «Fuse Tea»).
+Ikki sabab topildi:
+
+1. **Butun muzlatgich fotosidan chizib olingan quti packshot deb olingan.** Katalogdagi 5 ta SKU (Fuse Tea
+   romashka, Jesco, Moxito cocktail, Red Bull 0.7, Flash) namunasi — 450×800 javon fotosidagi 30–50 pikselli quti.
+   Operator qutini qo'lda chizgani uchun u "studiya namunasi" hisoblanib, 16 variantga ko'paytirilgan va τ 0.65 bilan
+   ishlatilgan. Endi kadrning 3% idan kichik quti (`onboarding.scene_box_max`) oddiy javon crop'i sifatida qo'shiladi.
+2. **`neg_margin_packshot` 0.12 juda yumshoq.** Qolgan packshot tanishlarda "boshqa mahsulotlar" bazasi tanishdan
+   0.04 dan ko'proq ustun bo'lganlarning hammasi ko'rikda xato; 0.03 gacha bo'lganlari asosan to'g'ri (Ays Tea, Dena).
+
+| | Arxivda tanilgan (400 rasm) | shundan packshot bilan | Tester rasmi (41 quti) |
+|---|---|---|---|
+| Avval | 2 627 | 1 842 | 32 tanilgan, 2 tasi xato (Gorilla → Flash, Sochnaya Dolina → Fuse Tea); 3 ta bo'sh joy «Red Bull» brendi |
+| + javon fotosidan kesilgan quti = crop | 959 | 156 | — |
+| + `neg_margin_packshot` 0.12 → 0.04 | 829 | 26 | 28 tanilgan, o'sha 2 xato yo'q; bo'sh joylar noma'lum |
+
+Narxi (tester rasmi): 3 ta to'g'ri javob yo'qoldi — Borjomi 1 ta (packshot, baza 0.085 ustun), Moxito cocktail 1 ta
+(crop, 0.002 yetmadi), Moxito classik 1 ta brend darajasidan noma'lumga. To'g'ri javobi ma'lum juftlar (katalog faqat
+packshot'lardan, so'rov — o'sha katalogning javon crop'lari, 356 ta): to'g'ri 23 → 21, xato SKU 8 → 4, katalogda
+yo'q mahsulotni qabul qilish 26 → 10. `cola_cans_shelf` 71/73 va `IMG_6914` 52/48 o'zgarmadi.
+
+Arxivda to'g'ri javoblar belgilanmagan: yo'qolgan 1 851 tanishdan 110 tasi, qolganlardan 110 tasi ko'z bilan ko'rilgan.
+Yo'qolganlar orasida to'g'ri tanish ham bo'lishi mumkin (haqiqiy Fuse Tea sariq shishalari ko'rindi) — soni noma'lum.
+
+**Tuzalmagani:** `dinay_pet` — 10 ta juda xira (≈40×110 piksel) javon crop'i bilan qo'shilgan, arxivda 86 ta xira
+qutini «Dinay» deb oladi (baza farqi 0.00–0.03, crop margin ichida). Bu chegara bilan emas, namunani tiniq rasm bilan
+almashtirish orqali tuzaladi. Mavjud kataloglar uchun o'zgarish «Qayta o'rganish» bosilgandan keyin kuchga kiradi.
+
 `ocr.brand_tie` arxivda (30 muzlatgich rasmi, 1 069 quti, OCR protsessorda): 4 ta quti brendga bog'landi — 3 ta Dinay
 (Dinay 0.767–0.782 / Ays Tea 0.772–0.773) va 1 ta Tropic (Micco 0.688 / Fuse Tea 0.688 / Tropic 0.686); ko'rikda
 to'rttasi ham to'g'ri. To'plam kichik.

@@ -119,6 +119,23 @@ class RastaPipeline:
         # real muzlatgich sinovida o'xshashlik 0.60 -> 0.82, tanish 0/27 -> 24/27).
         if boxes is not None and len(boxes) != len(images):
             raise ValueError("boxes va images uzunligi bir xil bo'lishi kerak")
+        # Javon/muzlatgichning umumiy fotosidan qutisi chizib olingan namuna — studiya rasmi emas,
+        # haqiqiy (mayda, xira) javon crop'i: augmentatsiyasiz va qat'iy "crop" chegarasi bilan qo'shiladi.
+        # Packshot deb olinsa 16 variantga ko'payib, past chegarada (τ 0.65) har qanday xira qutiga
+        # "yopishadi": 400 arxiv rasmida shunday 5 ta SKU 1 700+ qutini noto'g'ri tanigan (BENCHMARK.md 13).
+        if boxes is not None and source is None:
+            limit = float(self.cfg.get("onboarding.scene_box_max", 0.03) or 0)
+            scene = [b is not None and (b[2] - b[0]) * (b[3] - b[1]) < limit for b in boxes]
+            if any(scene):
+                from .augment import crop_normalized
+                cuts = [crop_normalized(im, b) for im, b, s in zip(images, boxes, scene) if s]
+                n = self.add_product(sku_id, name, cuts, brand=brand, extra=extra,
+                                     augment=False, source="crop")
+                rest = [i for i, s in enumerate(scene) if not s]
+                if rest:
+                    n += self.add_product(sku_id, name, [images[i] for i in rest], brand=brand, extra=extra,
+                                          augment=augment, boxes=[boxes[i] for i in rest])
+                return n
         if source != "crop" and self.cfg.get("onboarding.packshot_crop", True):
             from .augment import crop_normalized, packshot_crop
             res = [packshot_crop(im) for im in images]
