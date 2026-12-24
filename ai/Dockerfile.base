@@ -40,3 +40,8 @@ RUN python -c "from huggingface_hub import snapshot_download as d; \
 # qatlamlar keshdan olinadi, faqat shu ~0.7 GB yuklanadi)
 RUN python -c "from huggingface_hub import snapshot_download as d; \
 d('IDEA-Research/grounding-dino-tiny', allow_patterns=['*.json', '*.safetensors', '*.txt'])"
+
+# DINOv3 (timm vaznlari, ~0.35 GB). Oxirgi qatlam: mavjud image ustiga faqat shu yuklanadi.
+# timm 1.0.20 dan boshlab DINOv3 ni biladi. Meta'ning DINOv3 litsenziyasi ostida.
+RUN pip install "timm>=1.0.20" \
+ && python -c "import timm; timm.create_model('vit_base_patch16_dinov3.lvd1689m', pretrained=True, num_classes=0)"

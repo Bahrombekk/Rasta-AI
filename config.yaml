@@ -55,21 +55,21 @@ embedder:
   # RP2K real javon crop'larida (48 000 so'rov): closed-set 0.699 (eski DINOv2) -> 0.840.
   # Tezroq/yengilroq: model: google/siglip2-base-patch16-224 (bitta model, resize_mode: stretch)
   # Maksimal aniqlik (+2-3 punkt, ~5x og`irroq): "facebook/dinov2-base + google/siglip2-so400m-patch14-224"
-  # Nomzod (hali yoqilmagan): DINOv2 o'rniga DINOv3 —
-  #   model: "timm:vit_base_patch16_dinov3.lvd1689m + google/siglip2-base-patch16-224"
-  # O'lchovlar (BENCHMARK.md, 12-bo'lim): RP2K closed 0.778 -> 0.810, o'z katalog open 0.684 -> 0.726, tezlik deyarli bir xil.
-  # Yoqishdan oldin: Meta DINOv3 litsenziyasini o'qish, barcha kataloglarni qayta indekslash,
-  # chegaralarni qayta kalibrlash va negativ bazani (recognition.negatives) qayta qurish kerak.
-  model: "facebook/dinov2-base + google/siglip2-base-patch16-224"
+  # 2026-12-24: DINOv2 o'rniga DINOv3 (timm vaznlari) yoqildi. O'lchovlar (BENCHMARK.md, 12-bo'lim):
+  #   RP2K closed 0.778 -> 0.810, o'z katalog open 0.684 -> 0.726, tezlik deyarli bir xil.
+  # Orqaga qaytarish: model: "facebook/dinov2-base + google/siglip2-base-patch16-224",
+  #   recognition.negatives: models/negatives/aptash_v1.npz, so'ng kataloglarni qayta indekslash.
+  # DINOv3 Meta'ning alohida litsenziyasi ostida (DINOv3 License).
+  model: "timm:vit_base_patch16_dinov3.lvd1689m + google/siglip2-base-patch16-224"
   weights: [0.4, 0.6]   # ansambl og'irliklari (har model uchun)
   batch_size: 64
-  image_size: 224       # DINOv2 uchun; SigLIP o'z o'lchamini oladi
+  image_size: 224       # DINO uchun; SigLIP o'z o'lchamini oladi
   # Har model uchun alohida (yoki bitta qiymat hammasiga):
   #   crop    = markaziy kesish (DINOv2 uchun eng yaxshi chiqdi)
   #   stretch = kvadratga cho'zish (SigLIP uchun eng yaxshi)
   #   pad     = nisbatni saqlab to'ldirish
   resize_mode: [crop, stretch]
-  pooling: [cls+mean, cls]   # DINOv2: CLS + patch o'rtachasi
+  pooling: [cls+mean, cls]   # DINO: CLS + patch o'rtachasi
   tta_flip: false
 
 catalog:
@@ -119,7 +119,7 @@ recognition:
   # Kichik katalogda Lipton/Sprite/Pepsi'ning "Черноголовка" deb tanilishini to'xtatadi.
   # Packshot SKU uchun yumshoqroq: internet rasmi javondagi shishaga real crop'dan
   # doim kamroq o'xshaydi (sinov: haqiqiy moslik farqi 0.06–0.17, xatolar 0.08–0.26).
-  negatives: models/negatives/aptash_v1.npz
+  negatives: models/negatives/aptash_v2.npz   # DINOv3 ansambli bilan qurilgan (v1 — DINOv2 uchun)
   neg_margin: 0.03
   neg_margin_packshot: 0.12
   neg_exclude: 0.85
