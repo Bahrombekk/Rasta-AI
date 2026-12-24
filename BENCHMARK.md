@@ -1012,3 +1012,81 @@ offline), barcha kataloglar qayta indekslanadi, `recognition.negatives` qayta qu
 `docker compose up -d --build --wait`. Har korxona katalogida **Qayta o'rganish** bosilmaguncha eski vektorlar yangi
 model bilan mos kelmaydi — mahsulotlar "noma'lum" chiqadi. Rasmi saqlanmagan SKU'lar qayta indekslanmaydi.
 Docker image qurilishi lokalda sinalmagan.
+
+## 13. Yonma-yon bir xil mahsulotlar: qo'shnidan nom o'tkazish — 2026-12-24
+
+Muzlatgich rasmi (721×1280, 41 quti, katalog 131 SKU): yonma-yon turgan bir xil mahsulotning biri tanilib, ikkinchisi
+tanilmagan (18 Plus 0.758 < τ 0.76; Moxito va Fuse Tea — faqat brend darajasida). `context.twins`: tanilgan bitta
+qo'shni yetarli, lekin ikki quti o'zaro o'xshashligi to'g'ridan-to'g'ri tekshiriladi.
+
+| Qo'shni juftlar (shu rasm) | embedding cos | rang cos |
+|---|---|---|
+| Bir xil mahsulot | 0.76–0.95 | 0.89–1.00 |
+| Bir dizayn, boshqa ta'm (Moxito yashil/pushti) | 0.73 | 0.85 |
+| Boshqa mahsulot | 0.44–0.67 | 0.60–0.96 |
+
+Chegaralar: embedding ≥ 0.80, rang ≥ 0.90, bo'y nisbati ≥ 0.8, nomzod bali ≥ τ − 0.06.
+
+**Arxivda tekshiruv (400 muzlatgich rasmi, 14 984 quti, o'sha katalog; to'g'ri javoblar belgilanmagan — o'zgargan
+qutilar qo'shnisi bilan yonma-yon ko'z bilan ko'rildi):**
+
+| Qoida varianti | Ko'chirilgan nomlar | Ko'rik natijasi |
+|---|---|---|
+| Cheklovsiz (birinchi variant) | 833 | Juftlar bir xil mahsulot, lekin ko'pida tayanchning o'zi xato: `fuse_tea_romashka_mango` 439 marta — Chernogolovka, sharbat, do'kon yozuviga; mayda Gorilla bankalari «Moxito» deb |
+| + negativ baza qat'iy margin bilan (ikkala quti) | 85 | ~35 to'g'ri (Chernogolovka, Ays Tea), ~50 xato — hammasi packshot tayanchli, xira/mayda qutilar |
+| + faqat crop namunali tayanch (yakuniy) | 25 | Chernogolovka 23, boshqa 2; ko'rikda noto'g'ri brend ko'rinmadi, ta'm darajasi tekshirilmagan |
+
+Xulosa: qoida xatoni yaratmaydi, lekin tayanch xato bo'lsa uni ko'chiradi; packshot bilan tanish (τ 0.65,
+`neg_margin_packshot` 0.12) tayanch bo'lishga yaramaydi. Misol: 28×80 pikselli Gorilla bankasi «Moxito cocktail» ga
+0.824 ball olgan, negativ baza esa 0.879 ko'rsatgan — yumshoq margin sababli rad etilmagan. Bu asosiy tanishning
+o'z muammosi (packshot SKU'lar mayda/xira qutilarga "yopishadi") va alohida o'lchov talab qiladi.
+
+Yakuniy qoida bilan tester rasmida: 18 Plus tuzaldi (31 → 32); Moxito va Fuse Tea packshot bilan tanilgani uchun
+brend darajasida qoldi. `cola_cans_shelf` va `IMG_6914` o'zgarmadi.
+
+**Sinab ko'rilib, rad etilgan:** detektor qutilariga eng kam ball (bo'sh panjaradagi 0.13–0.14 balli soxta qutilar uchun).
+Ball ≥ 0.15: muzlatgichlarda F1 0.908 → 0.927, lekin umumiy rasmlarda (gt_det) recall 0.897 → 0.772, F1 0.927 → 0.856.
+
+"Nega tanilmadi" izohi: boshqa brenddagi nomzod deyarli teng ball olgan holat ilgari "o'lchami farq qiladi" deb
+ko'rsatilardi — endi alohida sabab (`rival`).
+
+**Yozuv (OCR) bilan, o'sha rasm.** Rasm kichik (721×1280, bir shisha ~50 px): sariq Fuse Tea'da «fuse», «tea» toza
+o'qiladi (1.00), to'q rangli Fuse Tea'da esa «tuse» 0.79, «fus» 0.58, «e» — brend qoidasi (ishonch ≥ 0.85) uchun yetarli
+emas. `ocr.brand_tie`: ko'rinishi bo'yicha ikki brend orasida qolgan qutida (ballar farqi < `brand_rival_margin`) tanlov
+shu brendlar bilan cheklanadi va xiraroq o'qilgan yozuv (≥ 0.5) ham qabul qilinadi — Fuse Tea 0.790 / Ays Tea 0.786
+qutisi brendga bog'landi. Shu rasmda yozuv tekshiruvi qog'oz ortidagi Gorilla'ning «Flash» deb tanilishini ham bekor qildi.
+
+### 13.1. "Yopishqoq" katalog namunalari — asosiy tanishdagi xato
+
+O'sha 400 arxiv rasmida (14 984 quti) tester katalogi 2 627 qutini "tanigan", shundan 1 842 tasi packshot namunasi
+bilan; ko'rikda ularning deyarli hammasi xato (ko'k suv shishasi «Red Bull», Gorilla «Moxito», xira qutilar «Fuse Tea»).
+Ikki sabab topildi:
+
+1. **Butun muzlatgich fotosidan chizib olingan quti packshot deb olingan.** Katalogdagi 5 ta SKU (Fuse Tea
+   romashka, Jesco, Moxito cocktail, Red Bull 0.7, Flash) namunasi — 450×800 javon fotosidagi 30–50 pikselli quti.
+   Operator qutini qo'lda chizgani uchun u "studiya namunasi" hisoblanib, 16 variantga ko'paytirilgan va τ 0.65 bilan
+   ishlatilgan. Endi kadrning 3% idan kichik quti (`onboarding.scene_box_max`) oddiy javon crop'i sifatida qo'shiladi.
+2. **`neg_margin_packshot` 0.12 juda yumshoq.** Qolgan packshot tanishlarda "boshqa mahsulotlar" bazasi tanishdan
+   0.04 dan ko'proq ustun bo'lganlarning hammasi ko'rikda xato; 0.03 gacha bo'lganlari asosan to'g'ri (Ays Tea, Dena).
+
+| | Arxivda tanilgan (400 rasm) | shundan packshot bilan | Tester rasmi (41 quti) |
+|---|---|---|---|
+| Avval | 2 627 | 1 842 | 32 tanilgan, 2 tasi xato (Gorilla → Flash, Sochnaya Dolina → Fuse Tea); 3 ta bo'sh joy «Red Bull» brendi |
+| + javon fotosidan kesilgan quti = crop | 959 | 156 | — |
+| + `neg_margin_packshot` 0.12 → 0.04 | 829 | 26 | 28 tanilgan, o'sha 2 xato yo'q; bo'sh joylar noma'lum |
+
+Narxi (tester rasmi): 3 ta to'g'ri javob yo'qoldi — Borjomi 1 ta (packshot, baza 0.085 ustun), Moxito cocktail 1 ta
+(crop, 0.002 yetmadi), Moxito classik 1 ta brend darajasidan noma'lumga. To'g'ri javobi ma'lum juftlar (katalog faqat
+packshot'lardan, so'rov — o'sha katalogning javon crop'lari, 356 ta): to'g'ri 23 → 21, xato SKU 8 → 4, katalogda
+yo'q mahsulotni qabul qilish 26 → 10. `cola_cans_shelf` 71/73 va `IMG_6914` 52/48 o'zgarmadi.
+
+Arxivda to'g'ri javoblar belgilanmagan: yo'qolgan 1 851 tanishdan 110 tasi, qolganlardan 110 tasi ko'z bilan ko'rilgan.
+Yo'qolganlar orasida to'g'ri tanish ham bo'lishi mumkin (haqiqiy Fuse Tea sariq shishalari ko'rindi) — soni noma'lum.
+
+**Tuzalmagani:** `dinay_pet` — 10 ta juda xira (≈40×110 piksel) javon crop'i bilan qo'shilgan, arxivda 86 ta xira
+qutini «Dinay» deb oladi (baza farqi 0.00–0.03, crop margin ichida). Bu chegara bilan emas, namunani tiniq rasm bilan
+almashtirish orqali tuzaladi. Mavjud kataloglar uchun o'zgarish «Qayta o'rganish» bosilgandan keyin kuchga kiradi.
+
+`ocr.brand_tie` arxivda (30 muzlatgich rasmi, 1 069 quti, OCR protsessorda): 4 ta quti brendga bog'landi — 3 ta Dinay
+(Dinay 0.767–0.782 / Ays Tea 0.772–0.773) va 1 ta Tropic (Micco 0.688 / Fuse Tea 0.688 / Tropic 0.686); ko'rikda
+to'rttasi ham to'g'ri. To'plam kichik.

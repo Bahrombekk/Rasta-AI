@@ -490,13 +490,29 @@ def color_map(result) -> dict[str, str]:
     return {sku: (PALETTE[i] if i < len(PALETTE) else OTHER) for i, sku in enumerate(order)}
 
 
+def _close_rival(candidates, params) -> Optional[dict]:
+    """Eng yaqin nomzodga deyarli teng ball olgan BOSHQA brenddagi nomzod (bo'lsa)."""
+    from rasta.catalog import _brand_key
+
+    top = candidates[0]
+    brand = _brand_key(top.get("brand"))
+    limit = params.brand_rival_margin if params.brand_rival_margin is not None else params.min_margin
+    if not brand:
+        return None
+    for other in candidates[1:]:
+        if _brand_key(other.get("brand")) != brand:
+            return other if top["score"] - other["score"] < limit else None
+    return None
+
+
 def explain(d, params) -> dict:
     """Nega tanildi / tanilmadi — operator uchun qisqa izoh ma'lumoti.
 
     r: ok | context (qo'shnilar bo'yicha) | brand (faqat brend) | empty (katalog bo'sh) |
        low (o'xshashlik chegaradan past) | color (rang mos emas) | other (katalogda yo'q
        boshqa mahsulotga ko'proq o'xshaydi) | ambiguous (ikki SKU orasida) | size (o'lchami
-       shu SKU'ning boshqa donalaridan farq qiladi) | text (brend ko'rinishidan, mahsulot
+       shu SKU'ning boshqa donalaridan farq qiladi) | rival (boshqa brenddagi n2 mahsulotiga
+       deyarli bir xil o'xshaydi — brendi aniq emas) | text (brend ko'rinishidan, mahsulot
        yorliqdagi yozuvdan aniqlandi; w — o'qilgan so'z) | variant (o'xshaydi, lekin rangi farq
        qiladi — bir xil dizayndagi boshqa ta'm bo'lishi mumkin) | weak (ball chegaradan
        faqat rang/shakl hisobiga o'tgan, ko'rinishning o'zi mos emas).
@@ -541,6 +557,8 @@ def explain(d, params) -> dict:
         info["r"] = "other"
     elif m.margin < params.min_margin:
         info["r"] = "ambiguous"
+    elif (other := _close_rival(m.candidates, params)) is not None:
+        info["r"], info["n2"] = "rival", other.get("name")
     else:
         info["r"] = "size"
     return info

@@ -117,11 +117,11 @@ recognition:
   # Boshqa mahsulotlar bazasi (foto arxividan 2 657 ta real mahsulot klasteri):
   # so'rov bazadagi mahsulotga katalogdagidan neg_margin dan ko'proq o'xshasa -> noma'lum.
   # Kichik katalogda Lipton/Sprite/Pepsi'ning "Черноголовка" deb tanilishini to'xtatadi.
-  # Packshot SKU uchun yumshoqroq: internet rasmi javondagi shishaga real crop'dan
-  # doim kamroq o'xshaydi (sinov: haqiqiy moslik farqi 0.06–0.17, xatolar 0.08–0.26).
+  # Packshot SKU uchun biroz yumshoqroq. 0.12 edi (DINOv2 davridagi kichik sinovdan); DINOv3 bilan 400 arxiv
+  # rasmida farqi 0.04 dan katta bo'lgan packshot tanishlarning hammasi xato chiqdi (BENCHMARK.md 13).
   negatives: models/negatives/aptash_v2.npz   # DINOv3 ansambli bilan qurilgan (v1 — DINOv2 uchun)
   neg_margin: 0.03
-  neg_margin_packshot: 0.12
+  neg_margin_packshot: 0.04
   neg_exclude: 0.85
 
 # Yorliqdagi yozuvni o'qish (OCR). Alohida xizmat (ocr/) ulangan bo'lsa ishlaydi: manzili
@@ -146,6 +146,10 @@ ocr:
   brand_boxes: 24       # ...shunday o'qiladigan qutilar soni (kattalari birinchi)
   brand_conf: 0.85      # brend yozuvining eng kam ishonchi
   brand_size: 0.04      # ...va harfining quti kichik tomoniga nisbati
+  # Ko'rinishi bo'yicha ikki brend orasida qolgan quti (ballar farqi < brand_rival_margin): tanlov shu ikki-uch
+  # brend bilan cheklangani uchun xiraroq o'qilgan yozuv ham hal qiladi («tuse» 0.79 -> Fuse Tea, Ays Tea emas).
+  brand_tie: true
+  brand_tie_conf: 0.5
   verify_fill: 3        # tahlil davomida namuna yozuvi o‘qiladigan eski SKU'lar soni
   verify_conf: 0.9      # begona yozuv shu ishonchdan past bo'lsa hisobga olinmaydi
   verify_letters: 5     # ...bitta 4+ harfli so'z yoki yirik parchalarning jami shuncha harfi
@@ -170,12 +174,25 @@ onboarding:
   # Oq/bir xil fonli rasm (internet packshot) mahsulot chegarasigacha kesiladi,
   # "packshot" deb belgilanadi va augmentatsiya qilinadi (rasmlar soniga qaramay).
   packshot_crop: true
+  # Namunadagi mahsulot qutisi kadrning shu ulushidan kichik bo'lsa — bu butun javon/muzlatgich fotosidan
+  # chizib olingan mayda quti: studiya rasmi emas, oddiy javon crop'i sifatida qo'shiladi (augmentatsiyasiz,
+  # sim_threshold va neg_margin bilan). O'lchangan: javon fotosidagi qutilar 0.5–2.1%, qo'lda/stolda olingan
+  # namunalar 6.4% dan yuqori. 0 — o'chirish. O'lchov: BENCHMARK.md 13.
+  scene_box_max: 0.03
 
 context:
   # Noma'lum mahsulot chap va o'ng qo'shnisi bir xil SKU bo'lsa va shu SKU uning
   # nomzodlari orasida chegaraga yaqin bo'lsa -> o'sha SKU (tanilganlar o'zgarmaydi).
   enabled: true
   relax: 0.06
+  # Yonma-yon turgan bir xil mahsulotning biri tanilib, ikkinchisi tanilmay qolsa: ikki quti o'zaro
+  # o'xshash (embedding >= twin_sim, rang >= twin_color, bo'yi teng) va tanilgan qo'shnining SKU'si
+  # qutining nomzodlari orasida chegaradan relax gacha past bo'lsa -> o'sha SKU. Bitta qo'shni yetarli.
+  # Faqat javondan kesilgan namuna (packshot emas) bilan tanilgan qo'shni tayanch bo'ladi va ikkala quti
+  # "boshqa mahsulotlar" bazasidan qat'iy margin bilan o'tishi kerak. O'lchov: BENCHMARK.md 13.
+  twins: true
+  twin_sim: 0.80
+  twin_color: 0.90
 
 clustering:
   # Noma'lumlarni HDBSCAN bilan guruhlash (operator bitta guruhga bitta nom beradi).

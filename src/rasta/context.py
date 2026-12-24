@@ -288,6 +288,104 @@ def propagate_identical(
     return fixed
 
 
+def adopt_twin_neighbors(
+    detections: list[Detection],
+    colors,
+    params: RecognitionParams,
+    sim: float = 0.80,
+    color_sim: float = 0.90,
+    relax: float = 0.06,
+    max_gap: float = 0.6,
+    height_ratio: float = 0.8,
+) -> int:
+    """Yonma-yon turgan bir xil mahsulotning biri tanilib, ikkinchisi tanilmay qolishini tuzatadi.
+
+    `smooth_with_context` ikkala qo'shni ham tanilgan bo'lishini talab qiladi — blok chetidagi yoki
+    ikkita donali mahsulotga yordam bermaydi. Bu qoida bitta tanilgan qo'shni bilan ishlaydi, lekin
+    ikki qutining O'ZARO o'xshashligini to'g'ridan-to'g'ri tekshiradi: embedding (cos >= sim), rang
+    (cos >= color_sim) va bo'y (nisbat >= height_ratio). Ustiga, qo'shnining SKU'si qutining o'z
+    nomzodlari orasida chegaradan ko'pi bilan `relax` past ball bilan bo'lishi shart.
+
+    Tayanch qo'shni ham, qutining nomzodi ham javondan kesilgan namuna (packshot emas) bo'lishi va
+    "boshqa mahsulotlar" bazasidan qat'iy margin bilan o'tishi shart — kuchsiz tanish ko'chirilmaydi.
+    Faqat noma'lum va brend darajasidagi (o'sha brend) qutilar o'zgaradi; tanilgan, variant deb
+    topilgan yoki yozuvi boshqa chiqqan qutilarga tegilmaydi. Zanjir bo'ylab tarqaladi (A tanilgan,
+    B unga o'xshash, C esa B ga), lekin har qadamda o'zaro o'xshashlik qayta tekshiriladi.
+    Qaytaradi: tuzatilgan qutilar soni.
+    """
+    if colors is None:
+        return 0
+    index = {id(d): i for i, d in enumerate(detections)}
+    rows: dict[int, list[Detection]] = {}
+    for d in detections:
+        if d.vec is not None and d.match is not None:
+            rows.setdefault(d.row, []).append(d)
+
+    def color_cos(a: Detection, b: Detection) -> float:
+        x, y = np.asarray(colors[index[id(a)]], np.float32), np.asarray(colors[index[id(b)]], np.float32)
+        return float(x @ y / max(float(np.linalg.norm(x) * np.linalg.norm(y)), 1e-6))
+
+    fixed = 0
+    for row_dets in rows.values():
+        row_dets.sort(key=lambda d: d.box.x1)
+        if len(row_dets) < 2:
+            continue
+        med_w = float(np.median([d.box.width for d in row_dets]))
+        changed = True
+        while changed:
+            changed = False
+            for i, d in enumerate(row_dets):
+                m = d.match
+                if m.is_known or m.mismatch is not None or m.level not in (None, "brand") or not m.candidates:
+                    continue
+                best = None
+                for n in _neighbors(row_dets, i, max_gap=max_gap * med_w):
+                    if n is None or not n.match.is_known or n.match.level == "brand" or not n.match.sku_id:
+                        continue
+                    if m.level == "brand" and (m.brand or "").strip().lower() != (n.match.brand or "").strip().lower():
+                        continue
+                    ratio = min(d.box.height, n.box.height) / max(d.box.height, n.box.height, 1e-6)
+                    if ratio < height_ratio:
+                        continue
+                    visual = _cos(d.vec, n.vec)
+                    if visual < sim or color_cos(d, n) < color_sim:
+                        continue
+                    cand = next((c for c in m.candidates if c["sku_id"] == n.match.sku_id), None)
+                    if cand is None:
+                        continue
+                    tau, min_color, neg_margin = params.limits_for_source(cand.get("src"))
+                    if cand["score"] < tau - relax or cand.get("color", 1.0) < min_color:
+                        continue
+                    # Faqat javondan kesilgan haqiqiy namuna bilan tanilgan mahsulot tayanch bo'la oladi.
+                    # Internet rasmi (packshot) bilan tanish past chegarada chiqadi va xira/mayda qutilarda
+                    # tez-tez xato: 400 arxiv rasmida packshot tayanchli 60 ko'chirishdan ~51 tasi noto'g'ri
+                    # nom tarqatgan, crop tayanchli 25 tasida bunday xato ko'rinmagan (BENCHMARK.md 13).
+                    anchor_src = n.match.candidates[0].get("src") if n.match.candidates else None
+                    if cand.get("src") == "packshot" or anchor_src == "packshot":
+                        continue
+                    # "Boshqa mahsulotlar" bazasi bu yerda QAT'IY (real crop margini bilan) qo'llanadi —
+                    # tayanch qo'shniga ham, qutining o'ziga ham. Packshot SKU'lar uchun asosiy qaror
+                    # yumshoq margin bilan chiqadi; shunday kuchsiz tanishni yon qutiga ko'chirish
+                    # xatoni ko'paytiradi (arxiv: mayda Gorilla bankalari «Moxito» deb tarqalgan).
+                    strict = params.neg_margin
+                    if strict is not None and (
+                            (m.negative_score is not None and cand["score"] < m.negative_score - strict)
+                            or (n.match.negative_score is not None
+                                and n.match.score < n.match.negative_score - strict)):
+                        continue
+                    if best is None or visual > best[0]:
+                        best = (visual, n, cand)
+                if best is None:
+                    continue
+                _, n, cand = best
+                d.match = replace(m, sku_id=n.match.sku_id, name=n.match.name, brand=n.match.brand,
+                                  family=n.match.family, is_known=True, level="sku", score=float(cand["score"]))
+                d.context_fixed = True
+                fixed += 1
+                changed = True
+    return fixed
+
+
 def veto_size_outliers(
     detections: list[Detection],
     params: RecognitionParams | None = None,

@@ -106,9 +106,9 @@
 .dashboard-grid { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 16px; margin-bottom: 16px; }
 .dashboard-panel, .work-section { padding: 20px; min-width: 0; }
 .dashboard-grid.even { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.bar-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 13px; }
+.bar-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 13px; }
 .bar-list li { display: grid; gap: 5px; min-width: 0; }
-.bar-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 14px; }
+.bar-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; min-width: 0; font-size: 14px; }
 .bar-head span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
 .bar-head strong { flex: none; font-variant-numeric: tabular-nums; }
 .bar-track { height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }

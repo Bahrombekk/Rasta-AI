@@ -18,7 +18,7 @@ from rasta.catalog import RecognitionParams, SkuCatalog
 from rasta.cluster import (build_cluster_features, cluster_features, cluster_unknown_features,
                            purity_and_coverage, recover_noise, split_label_colors, split_mixed_labels)
 from rasta.config import Config
-from rasta.context import recover_cluster_brands, recover_occluded_family, smooth_with_context
+from rasta.context import adopt_twin_neighbors, recover_cluster_brands, recover_occluded_family, smooth_with_context
 from rasta.detector import suppress_nested
 from rasta.features import (COLOR_DIM, color_descriptor, color_similarity,
                             shape_similarity)
@@ -334,6 +334,77 @@ def test_context_never_overrides_known_or_far_candidates():
     dets[2].match = _m("cola", True)
     assign_rows(dets)
     assert smooth_with_context(dets, sim_threshold=0.55, relax=0.08) == 0
+
+
+def _twins(vec_b, color_b=(1.0, 0.0), cands=(("cola", 0.52),), height=150):
+    """Tanilgan cola va uning yonidagi noma'lum quti."""
+    params = RecognitionParams(sim_threshold=0.55, neg_margin=0.03)
+    a = Detection(Box(0, 0, 50, 150), vec=np.array([1.0, 0.0]))
+    b = Detection(Box(60, 150 - height, 110, 150), vec=np.array(vec_b, float))
+    a.match = _m("cola", True)
+    b.match = _m(None, False, list(cands))
+    for d in (a, b):
+        d.row = 0
+    return a, b, [np.array([1.0, 0.0]), np.array(color_b, float)], params
+
+
+def test_twin_neighbor_gives_its_sku_to_an_identical_unknown():
+    a, b, colors, params = _twins([0.95, 0.31])
+    assert adopt_twin_neighbors([a, b], colors, params) == 1
+    assert b.match.sku_id == "cola" and b.match.is_known and b.context_fixed
+    assert b.match.score == 0.52
+
+
+def test_twin_neighbor_needs_look_colour_size_and_candidate():
+    for kwargs in ({"vec_b": [0.6, 0.8]},                       # ko'rinishi boshqa
+                   {"vec_b": [0.95, 0.31], "color_b": (0.6, 0.8)},  # bir dizayn, boshqa rang (ta'm)
+                   {"vec_b": [0.95, 0.31], "height": 90},      # bo'yi boshqa
+                   {"vec_b": [0.95, 0.31], "cands": (("pepsi", 0.6),)},   # nomzodlarda yo'q
+                   {"vec_b": [0.95, 0.31], "cands": (("cola", 0.40),)}):  # ball juda past
+        a, b, colors, params = _twins(**kwargs)
+        assert adopt_twin_neighbors([a, b], colors, params) == 0, kwargs
+        assert not b.match.is_known
+
+
+def test_twin_neighbor_respects_brand_variant_and_negative_veto():
+    a, b, colors, params = _twins([0.95, 0.31])
+    b.match.level, b.match.brand = "brand", "Pepsi"            # boshqa brend deb topilgan
+    a.match.brand = "Coca-Cola"
+    assert adopt_twin_neighbors([a, b], colors, params) == 0
+    b.match.brand = "coca-cola"                                # o'sha brend -> SKU aniqlanadi
+    assert adopt_twin_neighbors([a, b], colors, params) == 1
+
+    a, b, colors, params = _twins([0.95, 0.31])
+    b.match.level = "variant"
+    assert adopt_twin_neighbors([a, b], colors, params) == 0
+
+    a, b, colors, params = _twins([0.95, 0.31])
+    b.match.negative_score = 0.8
+    assert adopt_twin_neighbors([a, b], colors, params) == 0
+
+    # internet rasmi (packshot) bilan tanilgan qo'shni yoki nomzod — tayanch emas
+    a, b, colors, params = _twins([0.95, 0.31])
+    b.match.candidates[0]["src"] = "packshot"
+    assert adopt_twin_neighbors([a, b], colors, params) == 0
+    a, b, colors, params = _twins([0.95, 0.31])
+    a.match.candidates.append({"sku_id": "cola", "score": 0.7, "src": "packshot"})
+    assert adopt_twin_neighbors([a, b], colors, params) == 0
+
+    # tayanch qo'shnining o'zi "boshqa mahsulotga ko'proq o'xshaydi" bo'lsa — undan nom olinmaydi
+    a, b, colors, params = _twins([0.95, 0.31])
+    a.match.negative_score = 0.8                               # tayanch bali 0.7 < 0.8 - 0.03
+    assert adopt_twin_neighbors([a, b], colors, params) == 0
+    a.match.negative_score = 0.72
+    assert adopt_twin_neighbors([a, b], colors, params) == 1
+
+
+def test_twin_neighbor_spreads_along_a_block():
+    a, b, colors, params = _twins([0.95, 0.31])
+    c = Detection(Box(120, 0, 170, 150), vec=np.array([0.81, 0.59]))   # a ga 0.81, b ga 0.95
+    c.match = _m(None, False, [("cola", 0.5)])
+    c.row = 0
+    assert adopt_twin_neighbors([a, b, c], colors + [np.array([1.0, 0.0])], params) == 2
+    assert c.match.sku_id == "cola"
 
 
 def test_context_preserves_brand_and_negative_veto():
@@ -834,3 +905,40 @@ def test_timm_backbone_pooling_and_checkpoint(tmp_path, monkeypatch):
     e2 = Embedder(f"timm:vit_fake@{ck}", device="cpu", pooling="cls")
     assert e2.backbones[0].image_size == 32                                   # o'qitilgan o'lcham
     assert np.allclose(e2.embed([img])[0], [-1, 0, 0, 0])
+
+
+def test_a_box_cut_from_a_whole_shelf_photo_is_added_as_a_shelf_sample():
+    """Butun javon fotosidan chizib olingan mayda quti — packshot emas: augmentatsiyasiz, "crop" chegarasi bilan."""
+    from rasta.pipeline import RastaPipeline
+
+    class Fake:
+        add_product = RastaPipeline.add_product
+
+        def __init__(self):
+            self.cfg = {"onboarding.packshot_crop": True, "onboarding.augment": 4}
+            self.added = []
+            self.catalog = self
+
+        def _label_words(self, images):
+            return None
+
+        def describe_images(self, images):
+            return np.zeros((len(images), 4), np.float32), np.zeros((len(images), 3), np.float32), [1.0] * len(images)
+
+        def add_sku(self, sku_id, name, vecs, extra=None, colors=None, aspects=None):
+            self.added.append((extra["src"], len(vecs)))
+            return len(vecs)
+
+    rng = np.random.default_rng(0)
+    photo = rng.integers(0, 255, (800, 450, 3), dtype=np.uint8)
+    shelf_cut = [0.30, 0.68, 0.39, 0.80]     # kadrning ~1% — javondagi bitta shisha
+    in_hand = [0.30, 0.20, 0.70, 0.90]       # kadrning 28% — qo'lda/stolda olingan namuna
+
+    pipe = Fake()
+    assert pipe.add_product("a", "A", [photo, photo], boxes=[shelf_cut, in_hand]) == 5
+    assert pipe.added == [("crop", 1), ("packshot", 4)]
+
+    pipe = Fake()
+    pipe.cfg["onboarding.scene_box_max"] = 0          # o'chirilgan: eski xatti-harakat
+    pipe.add_product("a", "A", [photo], boxes=[shelf_cut])
+    assert pipe.added == [("packshot", 4)]

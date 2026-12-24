@@ -603,3 +603,26 @@ def test_unrecognised_boxes_are_counted_for_the_brand_printed_on_them():
     assert other.match.level is None and tiny.match.level is None and rejected.match.mismatch == "Florida"
     assert len(reader.crops) == 2 and known.match.is_known                # mayda, rad etilgan va tanilgan qutilar o'qilmaydi
     assert ocr.count_brands_with_text([unknown(0)], np.zeros((500, 750, 3), np.uint8), Reader(None), Catalog()) == 0
+
+
+def test_faint_text_settles_a_box_stuck_between_two_brands():
+    class Catalog:
+        def sku_info(self):
+            return {"f": {"name": "Fuse tea", "brand": "Fuse Tea", "words": []},
+                    "a": {"name": "Ays tea", "brand": "Ays Tea", "words": []}}
+
+    def stuck(x, second=0.786):
+        cands = [{"sku_id": "f", "brand": "Fuse Tea", "score": 0.79}, {"sku_id": "a", "brand": "Ays Tea", "score": second}]
+        return Detection(box=Box(x, 100, x + 100, 400), match=Match(None, None, 0.79, 0.0, False, cands))
+
+    image = np.zeros((500, 750, 3), np.uint8)
+    faint = [big("tuse", 0.79, 0.22)]
+    box = stuck(0)
+    assert ocr.count_brands_with_text([box], image, Reader([faint]), Catalog()) == 0          # oddiy qoida: yozuv xira
+    assert ocr.count_brands_with_text([box], image, Reader([faint]), Catalog(), tie_margin=0.025) == 1
+    assert (box.match.level, box.match.brand, box.match.checked) == ("brand", "Fuse Tea", "brand:Fuse Tea")
+    # nomzodlar teng emas, yozuv juda xira yoki ikkala brendga ham to'g'ri keladi -> o'zgarmaydi
+    for det, texts in ((stuck(0, second=0.70), faint), (stuck(0), [big("tuse", 0.3, 0.22)]), (stuck(0), [big("tea", 0.9, 0.2)])):
+        assert ocr.count_brands_with_text([det], image, Reader([texts]), Catalog(), tie_margin=0.025) == 0
+        assert det.match.level is None
+    assert ocr.brand_among([big("tuse", 0.79, 0.22), big("ays", 0.9, 0.2)], ["Fuse Tea", "Ays Tea"]) == "Fuse Tea"   # 3 harfli so'z hal qilmaydi
